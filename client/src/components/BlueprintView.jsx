@@ -3,7 +3,7 @@
 import React, { Suspense, useRef, useEffect } from 'react';
 import { Canvas, useThree } from '@react-three/fiber';
 import { OrthographicCamera, OrbitControls } from '@react-three/drei';
-import { Model } from './Magic3d_pbr_model_ff130599-7d52-46aa-be7b-52f24434c6fb.jsx';
+import { Model } from './FactoryModel.jsx';
 import coordinatesData from './coordinates.json';
 import * as THREE from 'three';
 

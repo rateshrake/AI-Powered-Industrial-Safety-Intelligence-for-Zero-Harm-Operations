@@ -1,8 +1,8 @@
 // src/components/AlertsPage.jsx
-// Critical Incident Response Center – Agentic AI Safety Dashboard
-import React, { useState, useEffect, useRef, useCallback, useMemo, memo } from 'react';
+// Autonomous Response Center – Agentic AI Execution & Audit Center
+import React, { useState, useEffect, useRef, memo } from 'react';
 
-// ─── Real-time Sparkline Chart ────────────────────────────────────────────────
+// ─── Real-time Sparkline Chart (Modified for T-0 Line and Spike) ──────────────
 function SparklineChart({ label, unit, data, color, danger, min, max }) {
   const canvasRef = useRef();
 
@@ -45,18 +45,22 @@ function SparklineChart({ label, unit, data, color, danger, min, max }) {
     data.forEach((v, i) => { if (i > 0) ctx.lineTo(x(i), y(v)); });
     ctx.stroke();
 
-    // Danger threshold line
-    if (danger !== undefined) {
-      const dy = y(danger);
-      ctx.setLineDash([4, 3]);
-      ctx.strokeStyle = '#ff4444aa';
-      ctx.lineWidth = 1;
-      ctx.beginPath();
-      ctx.moveTo(0, dy);
-      ctx.lineTo(W, dy);
-      ctx.stroke();
-      ctx.setLineDash([]);
-    }
+    // T-0 Vertical Line (midpoint)
+    const midX = W / 2;
+    ctx.setLineDash([4, 4]);
+    ctx.strokeStyle = '#ffffffaa';
+    ctx.lineWidth = 1.5;
+    ctx.beginPath();
+    ctx.moveTo(midX, 0);
+    ctx.lineTo(midX, H);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    
+    // T-0 Label
+    ctx.fillStyle = '#ffffff';
+    ctx.font = '9px monospace';
+    ctx.fillText('T-0: Compound Threshold Breached', midX + 4, 10);
+
   }, [data, color, danger, min, max]);
 
   const latest = data[data.length - 1] ?? 0;
@@ -71,53 +75,14 @@ function SparklineChart({ label, unit, data, color, danger, min, max }) {
           {latest.toFixed(1)} <span className="opacity-60 text-[9px]">{unit}</span>
         </span>
       </div>
-      <canvas ref={canvasRef} width={180} height={52} className="w-full rounded" style={{ background: '#060d1a' }} />
+      <canvas ref={canvasRef} width={280} height={70} className="w-full rounded border border-white/5" style={{ background: '#060d1a' }} />
     </div>
   );
 }
 
-// ─── Simulated CCTV Feed with Bounding Boxes ──────────────────────────────────
-// Background drawn once into an offscreen canvas; only bounding boxes + timestamp redrawn each tick
-const BG_CANVAS = document.createElement('canvas');
-BG_CANVAS.width = 520; BG_CANVAS.height = 292;
-(function drawBackground() {
-  const ctx = BG_CANVAS.getContext('2d');
-  const W = BG_CANVAS.width, H = BG_CANVAS.height;
-  ctx.fillStyle = '#1a2535'; ctx.fillRect(0, 0, W, H);
-  ctx.fillStyle = '#243040'; ctx.fillRect(0, H*0.55, W, H*0.45);
-  ctx.fillStyle = '#1c2a3a';
-  ctx.fillRect(60, H*0.25, 80, H*0.4);
-  ctx.fillRect(280, H*0.3, 100, H*0.35);
-  ctx.fillStyle = '#2d3f55';
-  ctx.fillRect(0, H*0.45, W, 18);
-  ctx.fillRect(0, H*0.52, W, 12);
-  ctx.fillStyle = '#364a60'; ctx.fillRect(150, H*0.2, 20, H*0.35);
-  // Scan lines
-  ctx.globalAlpha = 0.03;
-  for (let i = 0; i < H; i += 3) { ctx.fillStyle='#fff'; ctx.fillRect(0,i,W,1); }
-  ctx.globalAlpha = 1;
-})();
-
-const CCTVFeed = memo(function CCTVFeed({ alertLevel }) {
+// ─── Single CCTV Feed with YOLO & Minimap ──────────────────────────────────────
+const CCTVFeed = memo(function CCTVFeed({ videoSrc, label }) {
   const canvasRef = useRef();
-  const timeRef   = useRef(new Date());
-
-  const [workers, setWorkers] = useState([
-    { id: 1, x: 80, y: 160, w: 110, h: 180, label: 'Worker 1 – NO RESPIRATOR DETECTED', conf: 89, risk: true },
-    { id: 2, x: 310, y: 140, w: 120, h: 190, label: 'Worker 2 – NO RESPIRATOR DETECTED', conf: 92, risk: true },
-  ]);
-
-  useEffect(() => {
-    const jitter = setInterval(() => {
-      timeRef.current = new Date();
-      setWorkers(prev => prev.map(w => ({
-        ...w,
-        x: w.x + (Math.random() - 0.5) * 4,
-        y: w.y + (Math.random() - 0.5) * 3,
-      })));
-    }, 1000); // slowed from 800ms
-    return () => clearInterval(jitter);
-  }, []);
 
   useEffect(() => {
     const canvas = canvasRef.current;
@@ -125,313 +90,261 @@ const CCTVFeed = memo(function CCTVFeed({ alertLevel }) {
     const ctx = canvas.getContext('2d');
     const W = canvas.width, H = canvas.height;
 
-    // Stamp pre-rendered background (no loops, single drawImage call)
-    ctx.drawImage(BG_CANVAS, 0, 0);
-
-    // Draw bounding boxes
-    workers.forEach(w => {
-      const color = w.risk ? '#ff3333' : '#00ff88';
+    // Draw loop for timestamp
+    const drawUI = () => {
+      ctx.clearRect(0, 0, W, H);
+      
+      // Static YOLOv5 Bounding Box
+      const bx = W/2 - 40, by = H/2 - 60, bw = 80, bh = 140;
+      const color = '#ff3333';
       ctx.strokeStyle = color;
       ctx.lineWidth = 2;
-      ctx.strokeRect(w.x, w.y, w.w, w.h);
+      ctx.strokeRect(bx, by, bw, bh);
 
       // Corner ticks
       const tick = 12;
       ctx.lineWidth = 3;
-      [[w.x, w.y], [w.x + w.w, w.y], [w.x, w.y + w.h], [w.x + w.w, w.y + w.h]].forEach(([cx, cy]) => {
-        const dx = cx === w.x ? 1 : -1;
-        const dy = cy === w.y ? 1 : -1;
+      [[bx, by], [bx + bw, by], [bx, by + bh], [bx + bw, by + bh]].forEach(([cx, cy]) => {
+        const dx = cx === bx ? 1 : -1;
+        const dy = cy === by ? 1 : -1;
         ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + dx * tick, cy); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx, cy + dy * tick); ctx.stroke();
       });
 
       // Label background
       ctx.fillStyle = color + 'cc';
-      ctx.fillRect(w.x, w.y - 22, Math.min(w.w + 40, 250), 20);
+      ctx.fillRect(bx, by - 22, bw + 60, 20);
       ctx.fillStyle = '#ffffff';
-      ctx.font = 'bold 10px monospace';
-      ctx.fillText(`${w.label} (${w.conf}%)`, w.x + 4, w.y - 7);
-    });
+      ctx.font = 'bold 11px monospace';
+      ctx.fillText(`Worker - NO PPE (98%)`, bx + 4, by - 7);
 
-    // Timestamp
-    const t = timeRef.current;
-    const ts = `${t.toISOString().slice(0,10)} ${t.toTimeString().slice(0,8)} UTC`;
-    ctx.fillStyle = '#ffcc0088'; ctx.fillRect(0, 0, 220, 22);
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 11px monospace';
-    ctx.fillText(ts, 6, 15);
-    // LIVE
-    ctx.fillStyle = '#ff3333';
-    ctx.beginPath(); ctx.arc(W-18, 12, 6, 0, Math.PI*2); ctx.fill();
-    ctx.fillStyle = '#fff'; ctx.font = 'bold 10px monospace';
-    ctx.fillText('LIVE', W-50, 16);
+      // Timestamp
+      const t = new Date();
+      const ts = `${t.toISOString().slice(0,10)} ${t.toTimeString().slice(0,8)} UTC`;
+      ctx.fillStyle = '#ffcc0088'; ctx.fillRect(0, 0, 220, 22);
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 11px monospace';
+      ctx.fillText(ts, 6, 15);
 
-  }, [workers]); // removed 'time' — use ref instead to avoid extra renders
+      if (label) {
+        ctx.fillStyle = '#000000aa'; ctx.fillRect(0, H - 24, W, 24);
+        ctx.fillStyle = '#fff'; ctx.font = 'bold 12px monospace';
+        ctx.fillText(label, 10, H - 8);
+      }
+
+      // LIVE indicator
+      ctx.fillStyle = '#ff3333';
+      ctx.beginPath(); ctx.arc(W-18, 12, 6, 0, Math.PI*2); ctx.fill();
+      ctx.fillStyle = '#fff'; ctx.font = 'bold 10px monospace';
+      ctx.fillText('LIVE', W-50, 16);
+      
+      // Minimap in top right corner
+      const mapX = W - 110, mapY = 30, mapW = 100, mapH = 70;
+      ctx.fillStyle = '#0a1628aa';
+      ctx.fillRect(mapX, mapY, mapW, mapH);
+      ctx.strokeStyle = '#00d4ff55';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(mapX, mapY, mapW, mapH);
+      // Floorplan lines
+      ctx.beginPath(); ctx.moveTo(mapX + 20, mapY + 20); ctx.lineTo(mapX + 80, mapY + 20); ctx.lineTo(mapX + 80, mapY + 50); ctx.stroke();
+      ctx.beginPath(); ctx.arc(mapX + 50, mapY + 40, 15, 0, Math.PI*2); ctx.stroke();
+      // Red dot for camera
+      ctx.fillStyle = '#ff3333';
+      ctx.beginPath(); ctx.arc(mapX + 60, mapY + 20, 4, 0, Math.PI*2); ctx.fill();
+      // Field of view cone
+      ctx.fillStyle = '#ff333333';
+      ctx.beginPath(); ctx.moveTo(mapX + 60, mapY + 20); ctx.lineTo(mapX + 40, mapY + 50); ctx.lineTo(mapX + 80, mapY + 50); ctx.closePath(); ctx.fill();
+    };
+    
+    drawUI();
+    const interval = setInterval(drawUI, 1000);
+    return () => clearInterval(interval);
+  }, [label]);
 
   return (
-    <div className="relative rounded-lg overflow-hidden border border-red-500/40" style={{ aspectRatio: '16/9' }}>
-      <canvas ref={canvasRef} width={520} height={292} className="w-full h-full" />
+    <div className="relative rounded-lg overflow-hidden border border-red-500/40 w-full" style={{ aspectRatio: '16/9' }}>
+      {videoSrc ? (
+        <video autoPlay loop muted playsInline src={videoSrc} className="absolute inset-0 w-full h-full object-cover" />
+      ) : (
+        <div className="absolute inset-0 bg-slate-900" />
+      )}
+      <canvas ref={canvasRef} width={640} height={360} className="absolute inset-0 w-full h-full pointer-events-none" />
     </div>
   );
 });
 
-
-// ─── Action Button ─────────────────────────────────────────────────────────────
-function ActionButton({ icon, label, color, onClick, activated, disabled }) {
-  return (
-    <button
-      onClick={onClick}
-      disabled={disabled}
-      className={`flex items-center gap-2 px-4 py-2.5 rounded-lg border font-display text-xs font-bold tracking-wider transition-all duration-300 ${
-        activated
-          ? 'opacity-50 cursor-not-allowed'
-          : `hover:scale-[1.02] active:scale-95`
-      }`}
-      style={{
-        borderColor: color + '60',
-        background: activated ? color + '15' : color + '20',
-        color: activated ? color + '88' : color,
-        boxShadow: activated ? 'none' : `0 0 15px ${color}22`,
-      }}
-    >
-      <span className="material-symbols-outlined text-base">{icon}</span>
-      {activated ? `✓ ${label}` : label}
-    </button>
-  );
-}
-
 // ─── Main Alerts Page ─────────────────────────────────────────────────────────
-export default function AlertsPage({ sensors }) {
-  const gas = sensors?.find(s => s.name === 'gasLevel')?.value ?? 65;
-  const temp = sensors?.find(s => s.name === 'temperature')?.value ?? 78;
-
-  const isCritical = gas > 60 || temp > 70;
-
-  // Rolling telemetry buffers
-  const [h2sHistory, setH2sHistory] = useState(() => Array.from({ length: 30 }, (_, i) => 20 + Math.sin(i * 0.4) * 8));
-  const [methaneHistory, setMethaneHistory] = useState(() => Array.from({ length: 30 }, (_, i) => 0.8 + Math.sin(i * 0.3) * 0.3));
-  const [o2History, setO2History] = useState(() => Array.from({ length: 30 }, (_, i) => 20.9 - Math.abs(Math.sin(i * 0.2)) * 2));
-  const [timeLabels, setTimeLabels] = useState(() => {
-    const now = new Date();
-    return Array.from({ length: 30 }, (_, i) => {
-      const d = new Date(now.getTime() - (29 - i) * 3000);
-      return `${d.getHours().toString().padStart(2,'0')}:${d.getMinutes().toString().padStart(2,'0')}`;
-    });
+export default function AlertsPage() {
+  
+  // Create spiked data for the "T-0" visualization (30 points total)
+  // Data spikes drastically in the second half (indices 15-29)
+  const h2sData = Array.from({ length: 30 }, (_, i) => {
+    return i < 15 ? 4 + Math.random() : 45 + Math.random() * 10;
+  });
+  
+  const methaneData = Array.from({ length: 30 }, (_, i) => {
+    return i < 15 ? 0.8 + Math.random() * 0.1 : 2.5 + Math.random() * 0.5;
+  });
+  
+  const o2Data = Array.from({ length: 30 }, (_, i) => {
+    return i < 15 ? 20.9 : 17.2 + Math.random() * 0.5;
   });
 
-  const [activatedActions, setActivatedActions] = useState({});
-  const [aiTyping, setAiTyping] = useState(true);
-  const [aiText, setAiText] = useState('');
-
-  const fullAiText = `Based on real-time sensor data and visual confirmation, a critical violation of OISD-STD-105 (Work Permit System) and OISO-GDN-206 (Management of Change) is detected due to unauthorized hot work in a hazardous area with gas leakage.\n\nImmediate action is required to prevent escalation.`;
-
-  // Typewriter effect for AI analysis
-  useEffect(() => {
-    if (!isCritical) { setAiTyping(false); setAiText(fullAiText); return; }
-    setAiText('');
-    setAiTyping(true);
-    let i = 0;
-    const t = setInterval(() => {
-      setAiText(fullAiText.slice(0, i));
-      i++;
-      if (i > fullAiText.length) { clearInterval(t); setAiTyping(false); }
-    }, 20);
-    return () => clearInterval(t);
-  }, [isCritical]);
-
-  // Store latest gas in a ref so the interval reads it without being a dep
-  const gasRef = useRef(gas);
-  useEffect(() => { gasRef.current = gas; }, [gas]);
-
-  // Live telemetry feed — stable interval, no deps that reset it
-  useEffect(() => {
-    const tick = setInterval(() => {
-      const curGas = gasRef.current;
-      const newGas     = Math.max(0,  Math.min(200, curGas + (Math.random() - 0.4) * 8));
-      const newMethane = Math.max(0,  Math.min(5,   0.8 + (Math.random() - 0.4) * 0.2));
-      const newO2      = Math.max(15, Math.min(21,  20.9 - (Math.random() * 2)));
-      setH2sHistory(p    => [...p.slice(1), newGas]);
-      setMethaneHistory(p => [...p.slice(1), newMethane]);
-      setO2History(p     => [...p.slice(1), newO2]);
-      setTimeLabels(p    => {
-        const now = new Date();
-        return [...p.slice(1), `${now.getHours().toString().padStart(2,'0')}:${now.getMinutes().toString().padStart(2,'0')}:${now.getSeconds().toString().padStart(2,'0')}`];
-      });
-    }, 2000); // slowed from 1500ms
-    return () => clearInterval(tick);
-  }, []); // empty deps — never restarted
-
-  const handleAction = (key) => {
-    setActivatedActions(p => ({ ...p, [key]: true }));
-  };
-
-  const latestH2s = h2sHistory[h2sHistory.length - 1] ?? gas;
-
-  const recommendations = [
-    'Revoke Hot Work Permit immediately.',
-    'Initiate Lockout/Tagout (LOTO) procedure for Pipeline 3.',
-    'Broadcast site-wide evacuation alert.',
-  ];
-
   return (
-    <div className="flex flex-col h-full overflow-y-auto bg-background text-on-surface p-4 gap-4">
-
-      {/* Page Header */}
-      <div className="flex items-center gap-3">
-        <span className="material-symbols-outlined text-2xl text-red-400 animate-pulse">emergency</span>
-        <div>
-          <h1 className="font-display text-lg font-bold tracking-wide text-on-surface">Incident Response Center</h1>
-          <p className="text-xs text-on-surface-variant">Real-time critical incident monitoring · Agentic AI compliance engine</p>
-        </div>
-        <div className="ml-auto flex items-center gap-2 px-3 py-1.5 rounded-full border border-red-500/40 bg-red-500/10">
-          <span className="w-2 h-2 rounded-full bg-red-400 animate-pulse inline-block" />
-          <span className="text-xs font-mono font-bold text-red-400 tracking-wider">
-            {isCritical ? 'CRITICAL INCIDENT ACTIVE' : 'MONITORING · NO INCIDENTS'}
-          </span>
-        </div>
+    <div className="flex flex-col h-full overflow-y-auto bg-background text-on-surface">
+      
+      {/* 🚨 ACTIVE INCIDENT MANAGEMENT BANNER 🚨 */}
+      <div className="w-full bg-red-600/90 py-2 px-4 flex items-center justify-center gap-3 animate-pulse border-b border-red-400">
+        <span className="material-symbols-outlined text-white text-lg">warning</span>
+        <span className="text-white font-display font-bold text-sm tracking-widest">
+          ACTIVE INCIDENT MANAGEMENT [Node 4] | T-Plus: 00:04:12 since autonomous intervention
+        </span>
+        <span className="material-symbols-outlined text-white text-lg">warning</span>
       </div>
 
-      {/* Main Two-Column Layout */}
-      <div className="grid grid-cols-2 gap-4 flex-1">
+      <div className="flex-1 p-5 grid grid-cols-2 gap-6">
 
-        {/* ── LEFT PANEL: Incident Details ─────────────────────────────────── */}
-        <div className="flex flex-col gap-3">
-          <div className="glass-panel rounded-xl border border-red-500/30 bg-red-500/5 p-3">
-            <div className="flex items-center gap-2 mb-3">
-              <span className="material-symbols-outlined text-red-400 text-lg">crisis_alert</span>
+        {/* ── LEFT COLUMN: The Incident Evidence ─────────────────────────────────── */}
+        <div className="flex flex-col gap-4">
+          <div className="glass-panel rounded-xl border border-red-500/30 bg-red-500/5 p-4 flex flex-col gap-4">
+            
+            <div className="flex items-center gap-2 border-b border-red-500/20 pb-2">
+              <span className="material-symbols-outlined text-red-400 text-lg">policy</span>
               <span className="font-display text-sm font-bold text-red-400 tracking-wider">
-                THE INCIDENT: Critical Alert – Gas Leak &amp; Worker Risk
+                INCIDENT EVIDENCE: Sensor & Vision Fusion
               </span>
             </div>
 
-            {/* High-speed Telemetry */}
-            <div className="mb-3">
-              <span className="text-[10px] font-mono font-semibold text-on-surface-variant/70 tracking-widest uppercase">High-speed Telemetry</span>
-              <div className="flex gap-3 mt-2">
-                <SparklineChart label="H2S Levels" unit="ppm" data={h2sHistory} color="#ff4444" danger={100} min={0} max={200} />
-                <SparklineChart label="Methane" unit="LEL" data={methaneHistory} color="#ffaa00" danger={1.0} min={0} max={3} />
-                <SparklineChart label="O2" unit="%" data={o2History} color="#00aaff" danger={19.5} min={15} max={21} />
+            {/* High-speed Telemetry with T-0 Line */}
+            <div>
+              <span className="text-[10px] font-mono font-semibold text-on-surface-variant/70 tracking-widest uppercase mb-2 block">Telemetry Sync</span>
+              <div className="flex flex-col gap-2">
+                <SparklineChart label="H2S Levels" unit="ppm" data={h2sData} color="#ff4444" danger={20} min={0} max={60} />
+                <SparklineChart label="Methane" unit="LEL" data={methaneData} color="#ffaa00" danger={1.0} min={0} max={4} />
+                <SparklineChart label="O2" unit="%" data={o2Data} color="#00aaff" danger={19.5} min={15} max={21} />
               </div>
             </div>
 
-            {/* YOLOv5 CCTV Feed */}
-            <div className="mb-3">
-              <div className="flex items-center gap-2 mb-1.5">
-                <span className="material-symbols-outlined text-yellow-400 text-sm">videocam</span>
-                <span className="text-[10px] font-mono font-semibold text-on-surface-variant/70 tracking-widest uppercase">YOLOv5 CCTV Feed</span>
-              </div>
-              <CCTVFeed alertLevel={isCritical ? 'critical' : 'normal'} />
+            {/* Single Large CCTV Feed with YOLO & Minimap */}
+            <div>
+              <span className="text-[10px] font-mono font-semibold text-on-surface-variant/70 tracking-widest uppercase mb-2 block">Vision Evidence (CAM 1 - Unit B)</span>
+              <CCTVFeed videoSrc="/footage/Authentic_CCTV_security_camera.mp4" label="CAM 1 (Unit B)" />
             </div>
 
-            {/* Active Permit Details */}
-            <div className="bg-background/40 rounded-lg border border-white/5 p-3">
-              <div className="flex items-center gap-2 mb-2">
-                <span className="material-symbols-outlined text-yellow-400 text-sm">description</span>
+            {/* Active Permit Details with Massive Revoked Badge */}
+            <div className="relative bg-background/40 rounded-lg border border-red-500/30 p-4 mt-2 overflow-hidden">
+              <div className="flex items-center gap-2 mb-2 z-10 relative">
+                <span className="material-symbols-outlined text-red-400 text-sm">description</span>
                 <span className="font-display text-xs font-bold text-on-surface tracking-wide">Active Permit Details (Permit #IN-2024-5A)</span>
               </div>
-              <div className="grid grid-cols-2 gap-x-6 gap-y-1 text-[11px] font-mono">
+              <div className="grid grid-cols-2 gap-x-6 gap-y-2 text-[11px] font-mono z-10 relative">
                 {[
                   ['Type', 'Hot Work – Welding'],
                   ['Location', 'Zone 4, Unit B, Pipeline 3'],
                   ['Workers', '2 (Rajesh K., Amit S.)'],
                   ['Start Time', '14:00'],
                   ['Risk Level', <span className="text-red-400 font-bold">CRITICAL</span>],
-                ].map(([k, v]) => (
-                  <div key={k} className="flex gap-2">
+                ].map(([k, v], i) => (
+                  <div key={i} className="flex gap-2">
                     <span className="text-on-surface-variant/60">{k}:</span>
                     <span className="text-on-surface">{v}</span>
                   </div>
                 ))}
               </div>
+              
+              {/* AUTONOMOUSLY REVOKED STAMP */}
+              <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-20">
+                <div className="border-4 border-red-600 text-red-600 font-bold font-display text-lg tracking-widest px-4 py-1 -rotate-12 bg-red-950/40 backdrop-blur-[2px] shadow-[0_0_15px_rgba(255,0,0,0.5)]">
+                  [AUTONOMOUSLY REVOKED @ 14:36:01]
+                </div>
+              </div>
             </div>
+
           </div>
         </div>
 
-        {/* ── RIGHT PANEL: Agentic AI Action ───────────────────────────────── */}
-        <div className="flex flex-col gap-3">
-          <div className="glass-panel rounded-xl border border-blue-500/30 bg-blue-500/5 p-3 flex flex-col gap-3 flex-1">
-            <div className="flex items-center gap-2">
-              <span className="material-symbols-outlined text-blue-400 text-lg">smart_toy</span>
-              <span className="font-display text-sm font-bold text-blue-300 tracking-wider">
-                The Agentic Action: AI Compliance Report &amp; Recommendations
+        {/* ── RIGHT COLUMN: Agentic Execution & Compliance ─────────────────────────── */}
+        <div className="flex flex-col gap-4">
+          <div className="glass-panel rounded-xl border border-primary/30 bg-primary/5 p-4 flex flex-col gap-5 flex-1">
+            
+            <div className="flex items-center gap-2 border-b border-primary/20 pb-2">
+              <span className="material-symbols-outlined text-primary text-lg">smart_toy</span>
+              <span className="font-display text-sm font-bold text-primary tracking-wider">
+                AGENTIC EXECUTION & COMPLIANCE
               </span>
             </div>
 
-            {/* AI Analysis Box */}
-            <div className="bg-background/50 rounded-lg border border-blue-400/20 p-4 flex flex-col gap-3 flex-1">
-              <div className="flex items-center gap-2">
-                <span className="w-2 h-2 rounded-full bg-blue-400 animate-pulse" />
-                <span className="font-display text-xs font-bold text-blue-300 tracking-wider">
-                  AI Analysis: OISD Regulation Violation Detected
-                </span>
-              </div>
-
-              <p className="text-xs text-on-surface leading-relaxed whitespace-pre-line">
-                {aiText}
-                {aiTyping && <span className="inline-block w-1 h-3 bg-blue-400 animate-pulse ml-0.5 align-middle" />}
-              </p>
-
-              {/* Recommended Actions */}
-              {!aiTyping && (
-                <div className="flex flex-col gap-2 animate-fadeIn">
-                  <p className="text-xs font-semibold text-on-surface">Recommended Actions:</p>
-                  {recommendations.map((rec, i) => (
-                    <div key={i} className="flex items-start gap-2 text-xs text-on-surface/80">
-                      <span className="w-4 h-4 rounded-full border border-blue-400/40 text-blue-400 text-[10px] font-bold flex items-center justify-center flex-shrink-0 mt-0.5">
-                        {i + 1}
-                      </span>
-                      {rec}
-                    </div>
-                  ))}
-                </div>
-              )}
-            </div>
-
-            {/* Regulation References */}
-            <div className="flex gap-2">
-              {['OISD-STD-105', 'OISO-GDN-206', 'HSE-WP-2024'].map(ref => (
-                <span key={ref} className="text-[9px] font-mono border border-blue-400/20 bg-blue-400/10 text-blue-300/70 px-2 py-0.5 rounded-full">
-                  {ref}
-                </span>
-              ))}
-            </div>
-
-            {/* Action Buttons Grid */}
+            {/* Section 1: Autonomous Execution Log */}
             <div className="flex flex-col gap-2">
-              <div className="grid grid-cols-3 gap-2">
-                <ActionButton icon="gavel" label="REVOKE PERMIT" color="#ff4444"
-                  activated={activatedActions.permit} onClick={() => handleAction('permit')} />
-                <ActionButton icon="lock" label="INITIATE LOTO" color="#ff8800"
-                  activated={activatedActions.loto} onClick={() => handleAction('loto')} />
-                <ActionButton icon="campaign" label="BROADCAST EVACUATION" color="#ffcc00"
-                  activated={activatedActions.evac} onClick={() => handleAction('evac')} />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <ActionButton icon="check_circle" label="ACKNOWLEDGE INCIDENT" color="#00aaff"
-                  activated={activatedActions.ack} onClick={() => handleAction('ack')} />
-                <ActionButton icon="escalator_warning" label="ESCALATE TO REGIONAL COMMAND" color="#aa55ff"
-                  activated={activatedActions.escalate} onClick={() => handleAction('escalate')} />
+              <span className="text-[10px] font-mono font-semibold text-primary/80 tracking-widest uppercase">Autonomous Execution Log</span>
+              <div className="bg-[#030812] border border-white/10 rounded-lg p-3 font-mono text-[10px] flex flex-col gap-2 text-green-400 shadow-[inset_0_0_10px_rgba(0,0,0,0.5)] h-32 overflow-y-auto">
+                <div className="animate-fadeIn" style={{ animationDelay: '0ms' }}>
+                  <span className="text-white/50">[T+0.01s]</span> <span className="text-cyan-400">REFLEX:</span> H2S &gt; 20ppm. Triggering hardware LOTO on Valve 3... <span className="text-green-500 font-bold">SUCCESS</span>
+                </div>
+                <div className="animate-fadeIn" style={{ animationDelay: '300ms', animationFillMode: 'both' }}>
+                  <span className="text-white/50">[T+1.20s]</span> <span className="text-purple-400">AGENT 2:</span> Cross-referencing active permits... Hot Work Permit #IN-2024-5A identified in hazard zone.
+                </div>
+                <div className="animate-fadeIn" style={{ animationDelay: '800ms', animationFillMode: 'both' }}>
+                  <span className="text-white/50">[T+1.45s]</span> <span className="text-purple-400">AGENT 2:</span> Autonomous revocation of Permit #IN-2024-5A executed.
+                </div>
+                <div className="animate-fadeIn" style={{ animationDelay: '1200ms', animationFillMode: 'both' }}>
+                  <span className="text-white/50">[T+1.50s]</span> <span className="text-cyan-400">SYSTEM:</span> Local alarm sounded in Unit B. Commencing evidence archival...
+                </div>
               </div>
             </div>
 
-            {/* Action Log */}
-            {Object.keys(activatedActions).length > 0 && (
-              <div className="bg-background/40 rounded-lg border border-white/5 p-3">
-                <span className="text-[10px] font-mono font-semibold text-on-surface-variant/60 tracking-widest uppercase">Action Log</span>
-                <div className="flex flex-col gap-1 mt-2">
-                  {Object.keys(activatedActions).map((k, i) => {
-                    const labels = { permit: 'Permit Revoked', loto: 'LOTO Initiated', evac: 'Evacuation Broadcast', ack: 'Incident Acknowledged', escalate: 'Escalated to Regional Command' };
-                    return (
-                      <div key={k} className="flex items-center gap-2 text-[11px] font-mono text-green-400">
-                        <span className="material-symbols-outlined text-sm">check_circle</span>
-                        {new Date().toTimeString().slice(0, 8)} · {labels[k]}
-                      </div>
-                    );
-                  })}
+            {/* Section 2: OISD Compliance Audit */}
+            <div className="flex flex-col gap-2">
+              <span className="text-[10px] font-mono font-semibold text-primary/80 tracking-widest uppercase">Regulatory Audit Generation</span>
+              <div className="bg-primary/10 border border-primary/30 rounded-lg p-3 flex gap-3 items-start">
+                <span className="material-symbols-outlined text-primary text-xl">fact_check</span>
+                <p className="text-xs text-primary/90 font-mono leading-relaxed">
+                  Incident neutralized. Automated logging confirms prevention of OISD-STD-105 (Hot Work in LEL environment) violation. Digital trail secured on immutable ledger.
+                </p>
+              </div>
+            </div>
+
+            {/* Section 3: The ROI Calculator */}
+            <div className="flex flex-col gap-2">
+              <span className="text-[10px] font-mono font-semibold text-primary/80 tracking-widest uppercase">Business Impact (ROI)</span>
+              <div className="grid grid-cols-2 gap-3">
+                <div className="bg-yellow-500/10 border border-yellow-500/30 rounded-lg p-3 flex flex-col justify-center items-center">
+                   <span className="text-[10px] text-yellow-500/80 font-mono mb-1">Potential Downtime Prevented</span>
+                   <span className="text-2xl font-bold font-display text-yellow-500">72 Hours</span>
+                </div>
+                <div className="bg-green-500/10 border border-green-500/30 rounded-lg p-3 flex flex-col justify-center items-center">
+                   <span className="text-[10px] text-green-500/80 font-mono mb-1">Capital Saved</span>
+                   <span className="text-2xl font-bold font-display text-green-500">$1.2M <span className="text-sm">(₹10 Cr)</span></span>
                 </div>
               </div>
-            )}
+            </div>
+
+            <div className="flex-1" /> {/* Spacer */}
+
+            {/* Section 4: Human-in-the-Loop Controls */}
+            <div className="flex flex-col gap-3 border-t border-primary/20 pt-4 mt-2">
+              <span className="text-[10px] font-mono font-semibold text-on-surface-variant/70 tracking-widest uppercase text-center">Human-in-the-Loop Controls</span>
+              
+              <button className="w-full flex items-center justify-center gap-2 bg-yellow-500 hover:bg-yellow-400 text-black font-display font-bold text-sm py-3 rounded-lg shadow-[0_0_15px_rgba(255,204,0,0.3)] transition-all hover:scale-[1.02]">
+                <span className="material-symbols-outlined text-lg">campaign</span>
+                AUTHORIZE SITE-WIDE EVACUATION
+              </button>
+              
+              <div className="grid grid-cols-2 gap-3">
+                <button className="flex items-center justify-center gap-2 border border-blue-400 text-blue-400 hover:bg-blue-400/10 font-display font-bold text-xs py-3 rounded-lg transition-all">
+                  <span className="material-symbols-outlined text-base">picture_as_pdf</span>
+                  EXPORT OISD REPORT (PDF)
+                </button>
+                
+                <button className="flex items-center justify-center gap-2 border border-green-400 text-green-400 hover:bg-green-400/10 font-display font-bold text-xs py-3 rounded-lg transition-all">
+                  <span className="material-symbols-outlined text-base">done_all</span>
+                  ACKNOWLEDGE & STAND DOWN
+                </button>
+              </div>
+            </div>
+
           </div>
         </div>
+
       </div>
     </div>
   );

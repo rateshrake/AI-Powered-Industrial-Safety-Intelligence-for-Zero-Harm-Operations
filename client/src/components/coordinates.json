@@ -1,50 +1,162 @@
 [
-  {
-    "id": "cctv",
-    "position": [
-      -0.098,
-      -0.054,
-      -0.201
-    ]
-  },
-  {
-    "id": "cctv2",
-    "position": [
-      0.005,
-      0.004,
-      0.17
-    ]
-  },
-  {
-    "id": "sensor4",
-    "position": [
-      0.254,
-      0.0,
-      0.044
-    ]
-  },
-  {
-    "id": "sensor1",
-    "position": [
-      -0.211,
-      0.103,
-      0.021
-    ]
-  },
-  {
-    "id": "sensor2",
-    "position": [
-      -0.341,
-      -0.004,
-      -0.079
-    ]
-  },
-  {
-    "id": "sensor3",
-    "position": [
-      0.218,
-      -0.06,
-      -0.317
-    ]
-  }
+    {
+        "id": "cctv1",
+        "position": [
+            0.0544,
+            -0.0111,
+            0.1842
+        ]
+    },
+    {
+        "id": "cctv2",
+        "position": [
+            -0.0075,
+            -0.0216,
+            -0.1425
+        ]
+    },
+    {
+        "id": "cctv3",
+        "position": [
+            -0.4702,
+            0.0,
+            0.3684
+        ]
+    },
+    {
+        "id": "cctv4",
+        "position": [
+            -0.2266,
+            -0.0238,
+            -0.1554
+        ]
+    },
+    {
+        "id": "Temperature SensorsAA",
+        "position": [
+            0.1806,
+            0.0,
+            0.5021
+        ]
+    },
+    {
+        "id": "Temperature Sensors",
+        "position": [
+            -0.059,
+            0.0466,
+            0.4768
+        ]
+    },
+    {
+        "id": "Temperature Sensors.001",
+        "position": [
+            -0.3297,
+            0.0909,
+            0.4913
+        ]
+    },
+    {
+        "id": "Electrochemical Sensor",
+        "position": [
+            -0.3914,
+            0.0,
+            0.0052
+        ]
+    },
+    {
+        "id": "Catalytic Bead",
+        "position": [
+            -0.034,
+            -0.0103,
+            0.123
+        ]
+    },
+    {
+        "id": "Infrared (NDIR) sensor",
+        "position": [
+            -0.0111,
+            0.0,
+            -0.0866
+        ]
+    },
+    {
+        "id": "PID sensor",
+        "position": [
+            0.2861,
+            -0.032,
+            -0.076
+        ]
+    },
+    {
+        "id": "Ultrasonic Leak Detector Sensor",
+        "position": [
+            -0.3983,
+            0.0,
+            0.0335
+        ]
+    },
+    {
+        "id": "Catalytic Bead Sensor",
+        "position": [
+            -0.0519,
+            -0.0573,
+            -0.2645
+        ]
+    },
+    {
+        "id": "Flame Detectors (UV/IR) Sensor",
+        "position": [
+            -0.0698,
+            0.0,
+            -0.0236
+        ]
+    },
+    {
+        "id": "zone 1 start",
+        "position": [
+            -0.068,
+            0.0,
+            0.18
+        ]
+    },
+    {
+        "id": "zone 1 end.001",
+        "position": [
+            0.2756,
+            0.0,
+            -0.3095
+        ]
+    },
+    {
+        "id": "zone 2 start",
+        "position": [
+            -0.0691,
+            0.0,
+            0.2884
+        ]
+    },
+    {
+        "id": "zone 2 end",
+        "position": [
+            -0.4546,
+            0.0,
+            -0.3058
+        ]
+    },
+    {
+        "id": "zone 3 startA",
+        "position": [
+            -0.4349,
+            0.0,
+            0.5762
+        ]
+    },
+    {
+        "id": "zone 3 end",
+        "position": [
+            0.2982,
+            0.0,
+            0.3661
+        ]
+    }
 ]

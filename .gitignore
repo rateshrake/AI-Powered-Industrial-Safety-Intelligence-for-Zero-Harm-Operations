@@ -1,0 +1,31 @@
+# Node
+node_modules/
+npm-debug.log
+yarn-error.log
+client/dist/
+server/dist/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+.Python
+env/
+venv/
+ENV/
+.env
+
+# MacOS
+.DS_Store
+
+# Large files and models
+*.glb
+*.jsx
+
+# Unused/Unwanted Assets and Folders
+3d_assets_and_metadata/
+Footage/
+db_data/
+"sesor_cctv coordinates.json"
+testingLLM.ipynb

@@ -9,10 +9,18 @@ html, body, #root {
   padding: 0;
   width: 100%;
   height: 100%;
-  background-color: #090d16;
+  background: linear-gradient(45deg, #02040a, #0a1128, #051622, #02040a);
+  background-size: 400% 400%;
+  animation: liquidBg 20s ease infinite;
   color: #f3f4f6;
   font-family: 'Inter', sans-serif;
   overflow: hidden;
+}
+
+@keyframes liquidBg {
+  0% { background-position: 0% 50%; }
+  50% { background-position: 100% 50%; }
+  100% { background-position: 0% 50%; }
 }
 
 /* Digital Twin Grid effect in background */
@@ -36,12 +44,14 @@ html, body, #root {
   pointer-events: none;
 }
 
-/* Glass Panels with neon glow */
+/* Glass Panels with neon glow and liquid feel */
 .glass-panel {
-  background: rgba(26, 35, 51, 0.45);
-  backdrop-filter: blur(12px);
-  -webkit-backdrop-filter: blur(12px);
-  border: 1px solid rgba(255, 255, 255, 0.06);
+  background: linear-gradient(135deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.01));
+  backdrop-filter: blur(16px) saturate(180%);
+  -webkit-backdrop-filter: blur(16px) saturate(180%);
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  border-top: 1px solid rgba(255, 255, 255, 0.2);
+  border-left: 1px solid rgba(255, 255, 255, 0.2);
   box-shadow: 0 8px 32px 0 rgba(0, 0, 0, 0.3);
   transition: all 0.3s ease;
 }
