@@ -68,6 +68,4 @@ Use the **Telemetry Control** panel on the left to trigger predefined scenarios:
 
 Toggle roles (Executive, Safety Officer, Field Worker) in the top navigation bar to experience the tailored UX.
 
-## 🛡️ License
 
-This project is licensed under the MIT License - see the LICENSE file for details.
