@@ -4,6 +4,17 @@ import json
 from config import llm
 
 
+import os
+import google.generativeai as genai
+from dotenv import load_dotenv
+
+load_dotenv()
+api_key = os.environ.get("GEMINI_API_KEY")
+if api_key:
+    genai.configure(api_key=api_key)
+# Using flash model for fast agent responses
+model = genai.GenerativeModel('gemini-1.5-flash')
+
 def clean_json_response(text: str) -> str:
     """Strip markdown fences from an LLM response."""
     text = text.strip()
@@ -15,25 +26,14 @@ def clean_json_response(text: str) -> str:
         text = text[:-3]
     return text.strip()
 
-
 async def ask_llm(prompt: str) -> dict | None:
-    """Send a prompt to local Ollama and return parsed JSON, or None on failure."""
-    import requests
-    url = "http://localhost:11434/api/generate"
-    payload = {
-        "model": "qwen2.5:3b",
-        "prompt": prompt,
-        "stream": False
-    }
-
+    """Send a prompt to the Gemini API and return parsed JSON, or None on failure."""
     try:
-        def fetch_ollama():
-            return requests.post(url, json=payload, timeout=30)
+        def fetch_gemini():
+            return model.generate_content(prompt)
         
-        response = await asyncio.to_thread(fetch_ollama)
-        response.raise_for_status()
-        
-        text = response.json().get('response', '')
+        response = await asyncio.to_thread(fetch_gemini)
+        text = response.text
         clean = clean_json_response(text)
         return json.loads(clean)
     except Exception as e:

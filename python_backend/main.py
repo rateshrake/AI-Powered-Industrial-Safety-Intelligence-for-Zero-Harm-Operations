@@ -14,6 +14,7 @@ from datetime import datetime, timezone
 from fastapi import FastAPI, WebSocket, WebSocketDisconnect, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from pydantic import BaseModel
+import httpx
 
 # Local modules
 import state
@@ -29,6 +30,7 @@ from agents.emergency import EmergencyResponseAgent
 from agents.incident_pattern import IncidentPatternAgent
 from agents.compliance import ComplianceAuditAgent
 from agents.geospatial import GeospatialHeatmapAgent
+from agents.baseline import baseline_loop
 
 # ─── FastAPI App ───
 app = FastAPI(title="Industrial Digital Twin — Multi-Agent Backend")
@@ -75,6 +77,40 @@ async def clear_overrides():
     return {"message": "All overrides and state cleared"}
 
 
+@app.post("/scenario/maintenance_gas")
+async def scenario_maintenance_gas():
+    """Scenario: Active Maintenance + Gas Spike in Zone 2."""
+    # Apply overrides locally for instant effect
+    state.overrides["Zone 2"]["h2s_gas"] = 85.0
+    state.latest_telemetry["Zone 2"]["h2s_gas"] = 85.0
+    state.latest_telemetry["Zone 2"]["maintenance_status"] = "active_maintenance"
+    # Also forward to Node server
+    async with httpx.AsyncClient() as client:
+        try:
+            await client.post("http://localhost:5000/api/scenario/maintenance_gas", timeout=2.0)
+        except Exception:
+            pass
+    state.add_agent_log("WARNING", "System", "Scenario triggered: Active Maintenance + Gas Spike in Zone 2")
+    return {"message": "Scenario: Maintenance + Gas Spike activated"}
+
+
+@app.post("/scenario/shift_pressure")
+async def scenario_shift_pressure():
+    """Scenario: Shift Changeover + Elevated Pressure."""
+    state.overrides["Zone 2"]["hydraulic_pressure"] = 115.0
+    state.latest_telemetry["Zone 2"]["hydraulic_pressure"] = 115.0
+    state.latest_telemetry["Zone 2"]["shift_changeover"] = True
+    state.overrides["Zone 1"]["flow_sensor"] = 190.0
+    state.latest_telemetry["Zone 1"]["flow_sensor"] = 190.0
+    async with httpx.AsyncClient() as client:
+        try:
+            await client.post("http://localhost:5000/api/scenario/shift_pressure", timeout=2.0)
+        except Exception:
+            pass
+    state.add_agent_log("WARNING", "System", "Scenario triggered: Shift Changeover + Pressure Spike")
+    return {"message": "Scenario: Shift Change + Pressure Spike activated"}
+
+
 @app.get("/api/sensors")
 async def get_sensors():
     """Backward-compat REST endpoint — returns sensor list for the sidebar."""
@@ -93,6 +129,40 @@ async def get_sensors():
 async def get_full_state():
     """Full state snapshot via REST (debugging / fallback)."""
     return _build_state()
+
+
+# ─── Evaluation Harness (Phase 4) ───
+
+_eval_results_cache: dict = {}
+
+
+@app.post("/run_eval")
+async def run_eval():
+    """Trigger the 20-scenario evaluation harness."""
+    global _eval_results_cache
+    from eval_harness import run_evaluation
+    state.add_agent_log("INFO", "System", "Evaluation harness started — running 20 scenarios...")
+    results = await run_evaluation()
+    _eval_results_cache = results
+    state.add_agent_log("INFO", "System",
+        f"Evaluation complete — Compound Agent precision: {results['metrics']['compound_risk_agent']['precision']}, "
+        f"recall: {results['metrics']['compound_risk_agent']['recall']}")
+    return results
+
+
+@app.get("/api/eval_results")
+async def get_eval_results():
+    """Return cached evaluation results (or empty if not yet run)."""
+    if not _eval_results_cache:
+        # Try loading from file
+        import os
+        path = os.path.join(os.path.dirname(__file__), "eval_results.json")
+        if os.path.exists(path):
+            import json as _json
+            with open(path) as f:
+                return _json.load(f)
+        return {"error": "No evaluation results yet. Trigger via POST /run_eval."}
+    return _eval_results_cache
 
 
 # ─── WebSocket Gateway (Layer 4) ───
@@ -146,4 +216,9 @@ async def startup_event():
         asyncio.create_task(agent.run_forever())
 
     state.add_agent_log("INFO", "System", f"All {len(agents)} AI agents online — monitoring started")
-    print(f"Backend started — {len(agents)} agents, Simulation Poller, WebSocket at /ws")
+
+    # Layer 3b — Baseline comparator (Phase 2: strawman for comparison)
+    asyncio.create_task(baseline_loop())
+    state.add_agent_log("INFO", "System", "Single-sensor baseline comparator online")
+
+    print(f"Backend started — {len(agents)} agents + baseline, Simulation Poller, WebSocket at /ws")

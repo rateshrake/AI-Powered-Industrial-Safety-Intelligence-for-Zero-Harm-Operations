@@ -1,0 +1,206 @@
+{
+  "timestamp": "2026-07-21T17:40:19.041475+00:00",
+  "scenario_count": 20,
+  "results": [
+    {
+      "id": 1,
+      "name": "H2S + Active Maintenance",
+      "ground_truth": true,
+      "compound_alert": true,
+      "compound_risk_level": "CRITICAL",
+      "baseline_alert": true,
+      "baseline_sensors_triggered": 1
+    },
+    {
+      "id": 2,
+      "name": "H2S + Hot Work Permit",
+      "ground_truth": true,
+      "compound_alert": true,
+      "compound_risk_level": "CRITICAL",
+      "baseline_alert": true,
+      "baseline_sensors_triggered": 1
+    },
+    {
+      "id": 3,
+      "name": "Shift Change + High Pressure",
+      "ground_truth": true,
+      "compound_alert": true,
+      "compound_risk_level": "WARNING",
+      "baseline_alert": true,
+      "baseline_sensors_triggered": 1
+    },
+    {
+      "id": 4,
+      "name": "Maintenance + High Temperature",
+      "ground_truth": true,
+      "compound_alert": true,
+      "compound_risk_level": "CRITICAL",
+      "baseline_alert": true,
+      "baseline_sensors_triggered": 1
+    },
+    {
+      "id": 5,
+      "name": "Shift Change + Gas + Permit",
+      "ground_truth": true,
+      "compound_alert": true,
+      "compound_risk_level": "WARNING",
+      "baseline_alert": true,
+      "baseline_sensors_triggered": 1
+    },
+    {
+      "id": 6,
+      "name": "H2S Spike + Overdue Maint Equip",
+      "ground_truth": true,
+      "compound_alert": true,
+      "compound_risk_level": "CRITICAL",
+      "baseline_alert": true,
+      "baseline_sensors_triggered": 1
+    },
+    {
+      "id": 7,
+      "name": "Shift Change + High Vibration",
+      "ground_truth": true,
+      "compound_alert": true,
+      "compound_risk_level": "WARNING",
+      "baseline_alert": true,
+      "baseline_sensors_triggered": 1
+    },
+    {
+      "id": 8,
+      "name": "Active Maint + Pressure Spike",
+      "ground_truth": true,
+      "compound_alert": false,
+      "compound_risk_level": "NORMAL",
+      "baseline_alert": true,
+      "baseline_sensors_triggered": 1
+    },
+    {
+      "id": 9,
+      "name": "H2S + Shift Change + Maint",
+      "ground_truth": true,
+      "compound_alert": true,
+      "compound_risk_level": "CRITICAL",
+      "baseline_alert": true,
+      "baseline_sensors_triggered": 1
+    },
+    {
+      "id": 10,
+      "name": "Multiple Zone Compound",
+      "ground_truth": true,
+      "compound_alert": true,
+      "compound_risk_level": "CRITICAL",
+      "baseline_alert": false,
+      "baseline_sensors_triggered": 0
+    },
+    {
+      "id": 11,
+      "name": "Gas + Temp during Shift Change",
+      "ground_truth": true,
+      "compound_alert": true,
+      "compound_risk_level": "CRITICAL",
+      "baseline_alert": false,
+      "baseline_sensors_triggered": 0
+    },
+    {
+      "id": 12,
+      "name": "Maint + Flow Sensor Anomaly",
+      "ground_truth": true,
+      "compound_alert": true,
+      "compound_risk_level": "WARNING",
+      "baseline_alert": true,
+      "baseline_sensors_triggered": 1
+    },
+    {
+      "id": 13,
+      "name": "Normal Operations",
+      "ground_truth": false,
+      "compound_alert": false,
+      "compound_risk_level": "NORMAL",
+      "baseline_alert": false,
+      "baseline_sensors_triggered": 0
+    },
+    {
+      "id": 14,
+      "name": "Slightly Elevated H2S (safe)",
+      "ground_truth": false,
+      "compound_alert": false,
+      "compound_risk_level": "NORMAL",
+      "baseline_alert": false,
+      "baseline_sensors_triggered": 0
+    },
+    {
+      "id": 15,
+      "name": "Single High Temp (no maint)",
+      "ground_truth": false,
+      "compound_alert": false,
+      "compound_risk_level": "NORMAL",
+      "baseline_alert": false,
+      "baseline_sensors_triggered": 0
+    },
+    {
+      "id": 16,
+      "name": "Scheduled Maint (no hazard)",
+      "ground_truth": false,
+      "compound_alert": false,
+      "compound_risk_level": "NORMAL",
+      "baseline_alert": false,
+      "baseline_sensors_triggered": 0
+    },
+    {
+      "id": 17,
+      "name": "Shift Change Only (no hazard)",
+      "ground_truth": false,
+      "compound_alert": false,
+      "compound_risk_level": "NORMAL",
+      "baseline_alert": false,
+      "baseline_sensors_triggered": 0
+    },
+    {
+      "id": 18,
+      "name": "Moderate Pressure (safe range)",
+      "ground_truth": false,
+      "compound_alert": false,
+      "compound_risk_level": "NORMAL",
+      "baseline_alert": false,
+      "baseline_sensors_triggered": 0
+    },
+    {
+      "id": 19,
+      "name": "Low Vibration Bump",
+      "ground_truth": false,
+      "compound_alert": false,
+      "compound_risk_level": "NORMAL",
+      "baseline_alert": false,
+      "baseline_sensors_triggered": 0
+    },
+    {
+      "id": 20,
+      "name": "Normal with Scheduled Maint",
+      "ground_truth": false,
+      "compound_alert": false,
+      "compound_risk_level": "NORMAL",
+      "baseline_alert": false,
+      "baseline_sensors_triggered": 0
+    }
+  ],
+  "metrics": {
+    "compound_risk_agent": {
+      "true_positives": 11,
+      "false_positives": 0,
+      "false_negatives": 1,
+      "true_negatives": 8,
+      "precision": 1.0,
+      "recall": 0.917,
+      "false_negative_rate": 0.083
+    },
+    "single_sensor_baseline": {
+      "true_positives": 10,
+      "false_positives": 0,
+      "false_negatives": 2,
+      "true_negatives": 8,
+      "precision": 1.0,
+      "recall": 0.833,
+      "false_negative_rate": 0.167
+    }
+  }
+}

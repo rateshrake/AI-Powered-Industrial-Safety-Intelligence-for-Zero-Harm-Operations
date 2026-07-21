@@ -28,7 +28,8 @@ const sensorSchema = new mongoose.Schema({
   zone: { type: String, required: true },
   min: { type: Number, required: true },
   max: { type: Number, required: true },
-  step: { type: Number, required: true }
+  step: { type: Number, required: true },
+  nominal: { type: Number, required: false }
 }, { timestamps: true });
 
 const Sensor = mongoose.model('Sensor', sensorSchema);
@@ -74,15 +75,29 @@ for (const [zName, zObj] of Object.entries(zones)) {
 
 // Map sensors to variable names that Python AI expects
 const SENSOR_TYPE_MAP = {
-  'electrochemical': { name: 'h2s_gas', min: 0, max: 18, step: 0.5 },
-  'catalytic': { name: 'flow_sensor', min: 100, max: 150, step: 2.0 },
-  'infrared': { name: 'ir_sensor', min: 25, max: 45, step: 0.5 },
-  'pid': { name: 'moisture', min: 30, max: 60, step: 1.0 },
-  'ultrasonic': { name: 'hydraulic_pressure', min: 70, max: 90, step: 1.0 },
-  'flame': { name: 'vibration_hz', min: 10, max: 30, step: 0.5 },
+  'electrochemical': { name: 'h2s_gas', min: 0, max: 18, step: 0.5, nominal: 2 },
+  'catalytic': { name: 'flow_sensor', min: 100, max: 150, step: 2.0, nominal: 110 },
+  'infrared': { name: 'ir_sensor', min: 25, max: 45, step: 0.5, nominal: 28 },
+  'pid': { name: 'moisture', min: 30, max: 60, step: 1.0, nominal: 35 },
+  'ultrasonic': { name: 'hydraulic_pressure', min: 70, max: 90, step: 1.0, nominal: 74 },
+  'flame': { name: 'vibration_hz', min: 10, max: 30, step: 0.5, nominal: 12 },
 };
 
 let inMemorySensors = []; // Fallback if MongoDB is not running
+
+// ─── Per-zone operational state (Phase 1: new signal types) ───
+const zoneOpsState = {
+  'Zone 1': { maintenance_status: 'normal', maint_sticky_until: 0 },
+  'Zone 2': { maintenance_status: 'normal', maint_sticky_until: 0 },
+  'Zone 3': { maintenance_status: 'normal', maint_sticky_until: 0 },
+};
+
+// Manual overrides for the new fields (set by scenario buttons)
+const opsOverrides = {
+  'Zone 1': {},
+  'Zone 2': {},
+  'Zone 3': {},
+};
 
 // Initialize sensors in DB based on coordinates
 async function initSensors() {
@@ -116,9 +131,9 @@ async function initSensors() {
 
     // Map to config
     let mappedConfig = null;
-    if (lowerId === 'temperature sensorsaa') mappedConfig = { name: 'core_temp_1', min: 65, max: 85, step: 1.0 };
-    else if (lowerId === 'temperature sensors.001') mappedConfig = { name: 'core_temp_3', min: 65, max: 85, step: 1.0 };
-    else if (lowerId === 'temperature sensors') mappedConfig = { name: 'core_temp_2', min: 65, max: 85, step: 1.0 };
+    if (lowerId === 'temperature sensorsaa') mappedConfig = { name: 'core_temp_1', min: 65, max: 85, step: 1.0, nominal: 68 };
+    else if (lowerId === 'temperature sensors.001') mappedConfig = { name: 'core_temp_3', min: 65, max: 85, step: 1.0, nominal: 68 };
+    else if (lowerId === 'temperature sensors') mappedConfig = { name: 'core_temp_2', min: 65, max: 85, step: 1.0, nominal: 68 };
     else {
       for (const [key, config] of Object.entries(SENSOR_TYPE_MAP)) {
         if (lowerId.includes(key)) {
@@ -133,10 +148,11 @@ async function initSensors() {
         originalId: item.id,
         name: mappedConfig.name,
         zone: foundZone,
-        value: (mappedConfig.min + mappedConfig.max) / 2,
+        value: mappedConfig.nominal,
         min: mappedConfig.min,
         max: mappedConfig.max,
-        step: mappedConfig.step
+        step: mappedConfig.step,
+        nominal: mappedConfig.nominal
       });
     }
   });
@@ -158,6 +174,49 @@ async function initSensors() {
 // ─── Initialize Sensors on Boot ───
 // Called immediately to populate in-memory array regardless of mongo state
 initSensors();
+
+// ─── Maintenance status simulation (sticky state, changes occasionally) ───
+const MAINT_STATES = ['normal', 'scheduled_maintenance', 'active_maintenance'];
+setInterval(() => {
+  const now = Date.now();
+  for (const z of Object.keys(zoneOpsState)) {
+    // If there's an override, use it and skip simulation
+    if (opsOverrides[z].maintenance_status !== undefined) {
+      zoneOpsState[z].maintenance_status = opsOverrides[z].maintenance_status;
+      zoneOpsState[z].maint_sticky_until = now + 60000; // stick for 60s after override
+      continue;
+    }
+    // Only change if sticky period has expired
+    if (now < zoneOpsState[z].maint_sticky_until) continue;
+    // ~5% chance to transition each tick (every 2s)
+    if (Math.random() < 0.05) {
+      const newState = MAINT_STATES[Math.floor(Math.random() * MAINT_STATES.length)];
+      zoneOpsState[z].maintenance_status = newState;
+      // Sticky for 30-90 seconds
+      zoneOpsState[z].maint_sticky_until = now + (30000 + Math.random() * 60000);
+    }
+  }
+}, 2000);
+
+// ─── Shift changeover: true for ~2min every ~3min of wall-clock time ───
+function isShiftChangeover(zoneIdx) {
+  // Each zone staggers by 30s so they don't all flip at once
+  const offset = zoneIdx * 30000;
+  const cycleMs = 3 * 60 * 1000; // 3-minute cycle
+  const windowMs = 2 * 60 * 1000; // 2-minute window
+  const elapsed = (Date.now() + offset) % cycleMs;
+  return elapsed < windowMs;
+}
+
+function getShiftChangeover(zoneName) {
+  // Check override first
+  if (opsOverrides[zoneName].shift_changeover !== undefined) {
+    return opsOverrides[zoneName].shift_changeover;
+  }
+  const zoneIdx = zoneName === 'Zone 1' ? 0 : zoneName === 'Zone 2' ? 1 : 2;
+  return isShiftChangeover(zoneIdx);
+}
+
 // ─── Sensor Simulation Loop ───
 setInterval(async () => {
   const isMongoConnected = mongoose.connection.readyState === 1;
@@ -167,9 +226,12 @@ setInterval(async () => {
     if (!sensors || sensors.length === 0) return;
 
     for (let s of sensors) {
-      // Random walk
-      const delta = (Math.random() - 0.5) * s.step;
-      let newVal = s.value + delta;
+      // Mean-reverting random walk with rare spikes for authentic simulation
+      const noise = (Math.random() - 0.5) * s.step * 1.5;
+      const revert = ((s.nominal || s.min) - s.value) * 0.05; // slowly pull back to nominal
+      const spike = Math.random() < 0.02 ? s.step * 3 : 0; // 2% chance of an upward spike
+      
+      let newVal = s.value + noise + revert + spike;
       // Clamp to min/max
       newVal = Math.max(s.min, Math.min(s.max, newVal));
       
@@ -209,11 +271,22 @@ app.get('/api/sensors', async (req, res) => {
   const isMongoConnected = mongoose.connection.readyState === 1;
   const sensors = isMongoConnected ? await Sensor.find() : inMemorySensors;
   // Return format expected by Python backend: array of {name, zone, value}
-  res.json(sensors.map(s => ({
+  const sensorData = sensors.map(s => ({
     name: s.name,
     zone: s.zone,
     value: s.value
-  })));
+  }));
+  
+  // Append per-zone operational state (maintenance_status, shift_changeover)
+  const zoneOps = {};
+  for (const z of ['Zone 1', 'Zone 2', 'Zone 3']) {
+    zoneOps[z] = {
+      maintenance_status: zoneOpsState[z].maintenance_status,
+      shift_changeover: getShiftChangeover(z),
+    };
+  }
+  
+  res.json({ sensors: sensorData, zone_ops: zoneOps });
 });
 
 // Update a sensor value (manual override)
@@ -240,6 +313,38 @@ app.get('/api/cctv', (req, res) => {
     timestamp: new Date().toISOString(),
     boxes: workers
   });
+});
+
+// ─── Scenario Endpoints (Phase 1) ───
+app.post('/api/scenario/maintenance_gas', (req, res) => {
+  // Set Zone 2: active_maintenance + high H2S gas
+  opsOverrides['Zone 2'].maintenance_status = 'active_maintenance';
+  const h2sSensor = inMemorySensors.find(s => s.name === 'h2s_gas' && s.zone === 'Zone 2');
+  if (h2sSensor) h2sSensor.value = 85;
+  res.json({ message: 'Scenario triggered: Maintenance + Gas Spike in Zone 2' });
+});
+
+app.post('/api/scenario/shift_pressure', (req, res) => {
+  // Set Zone 2: shift_changeover + high hydraulic pressure
+  opsOverrides['Zone 2'].shift_changeover = true;
+  const presSensor = inMemorySensors.find(s => s.name === 'hydraulic_pressure' && s.zone === 'Zone 2');
+  if (presSensor) presSensor.value = 115;
+  // Also set Zone 1 flow sensor high
+  const flowSensor = inMemorySensors.find(s => s.name === 'flow_sensor' && s.zone === 'Zone 1');
+  if (flowSensor) flowSensor.value = 190;
+  res.json({ message: 'Scenario triggered: Shift Change + Pressure Spike' });
+});
+
+app.post('/api/scenario/clear_ops', (req, res) => {
+  // Clear all ops overrides
+  for (const z of Object.keys(opsOverrides)) {
+    opsOverrides[z] = {};
+  }
+  for (const z of Object.keys(zoneOpsState)) {
+    zoneOpsState[z].maintenance_status = 'normal';
+    zoneOpsState[z].maint_sticky_until = 0;
+  }
+  res.json({ message: 'All operational overrides cleared' });
 });
 
 // Simple health endpoint

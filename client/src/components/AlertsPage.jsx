@@ -67,7 +67,7 @@ function SparklineChart({ label, unit, data, color, danger, min, max }) {
   const isHigh = danger !== undefined && latest > danger;
 
   return (
-    <div className="flex flex-col gap-1 flex-1 min-w-0">
+    <div className="flex flex-col gap-1 w-full">
       <div className="flex items-center justify-between">
         <span className="text-[10px] font-mono text-on-surface-variant/70">{label}</span>
         <span className={`text-xs font-bold font-mono ${isHigh ? 'text-red-400' : ''}`}
@@ -194,11 +194,11 @@ export default function AlertsPage() {
       
       {/* 🚨 ACTIVE INCIDENT MANAGEMENT BANNER 🚨 */}
       <div className="w-full bg-red-600/90 py-2 px-4 flex items-center justify-center gap-3 animate-pulse border-b border-red-400">
-        <span className="material-symbols-outlined text-white text-lg">warning</span>
-        <span className="text-white font-display font-bold text-sm tracking-widest">
+        <span className="material-symbols-outlined text-white text-lg flex-shrink-0">warning</span>
+        <span className="text-white font-display font-bold text-sm tracking-widest whitespace-nowrap overflow-hidden text-ellipsis flex-shrink-1">
           ACTIVE INCIDENT MANAGEMENT [Node 4] | T-Plus: 00:04:12 since autonomous intervention
         </span>
-        <span className="material-symbols-outlined text-white text-lg">warning</span>
+        <span className="material-symbols-outlined text-white text-lg flex-shrink-0">warning</span>
       </div>
 
       <div className="flex-1 p-5 grid grid-cols-2 gap-6">
@@ -253,7 +253,7 @@ export default function AlertsPage() {
               
               {/* AUTONOMOUSLY REVOKED STAMP */}
               <div className="absolute inset-0 flex items-center justify-center pointer-events-none z-20">
-                <div className="border-4 border-red-600 text-red-600 font-bold font-display text-lg tracking-widest px-4 py-1 -rotate-12 bg-red-950/40 backdrop-blur-[2px] shadow-[0_0_15px_rgba(255,0,0,0.5)]">
+                <div className="border-4 border-red-600 text-red-600 font-bold font-display text-lg tracking-widest px-4 py-1 -rotate-12 bg-red-950/40 backdrop-blur-[2px] shadow-[0_0_15px_rgba(255,0,0,0.5)] opacity-60 translate-y-2">
                   [AUTONOMOUSLY REVOKED @ 14:36:01]
                 </div>
               </div>

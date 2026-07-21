@@ -7,6 +7,7 @@ const ThreeScene    = lazy(() => import('./components/ThreeScene'));
 const AnalyticsPage = lazy(() => import('./components/AnalyticsPage'));
 const AlertsPage    = lazy(() => import('./components/AlertsPage'));
 const CCTVPage      = lazy(() => import('./components/CCTVPage'));
+const EvalPage      = lazy(() => import('./components/EvalPage'));
 
 // Shared suspense fallback — matches the dark background
 const PageLoader = () => (
@@ -36,7 +37,7 @@ function getSensorStatusColor(sensorName, value) {
   const meta = SENSOR_META[sensorName];
   if (!meta) return 'text-primary border-primary/20 bg-primary/5';
   if (value > meta.dangerAbove) return 'text-error border-error/30 bg-error/10';
-  if (value > meta.dangerAbove * 0.75) return 'text-warning border-warning/30 bg-warning/10';
+  if (value > meta.dangerAbove * 0.90) return 'text-warning border-warning/30 bg-warning/10 animate-pulse shadow-[0_0_15px_rgba(219,172,59,0.4)]';
   return 'text-primary border-primary/20 bg-primary/5';
 }
 
@@ -52,7 +53,7 @@ function App() {
     switch(role) {
       case 'Executive': return ['analytics', 'cctv'];
       case 'Field Worker': return ['digital-twin', 'alerts'];
-      case 'Safety Officer': default: return ['digital-twin', 'analytics', 'alerts', 'cctv'];
+      case 'Safety Officer': default: return ['digital-twin', 'analytics', 'alerts', 'cctv', 'evaluation'];
     }
   };
   const availableTabs = getTabsForRole();
@@ -142,13 +143,17 @@ function App() {
   const triggerScenario = useCallback(async (scenario) => {
     try {
       if (scenario === 'gas_leak') {
-        await axios.post('/override', { zone: 'Zone A', sensor: 'h2s_gas', value: 85 });
+        await axios.post('/override', { zone: 'Zone 2', sensor: 'h2s_gas', value: 85 });
       } else if (scenario === 'pressure_spike') {
-        await axios.post('/override', { zone: 'Zone B', sensor: 'hydraulic_pressure', value: 115 });
-        await axios.post('/override', { zone: 'Zone B', sensor: 'flow_sensor', value: 190 });
+        await axios.post('/override', { zone: 'Zone 2', sensor: 'hydraulic_pressure', value: 115 });
+        await axios.post('/override', { zone: 'Zone 1', sensor: 'flow_sensor', value: 190 });
       } else if (scenario === 'overheating') {
-        await axios.post('/override', { zone: 'Zone A', sensor: 'core_temp', value: 140 });
-        await axios.post('/override', { zone: 'Zone C', sensor: 'vibration_hz', value: 45 });
+        await axios.post('/override', { zone: 'Zone 3', sensor: 'core_temp_1', value: 140 });
+        await axios.post('/override', { zone: 'Zone 1', sensor: 'vibration_hz', value: 45 });
+      } else if (scenario === 'maintenance_gas') {
+        await axios.post('/scenario/maintenance_gas');
+      } else if (scenario === 'shift_pressure') {
+        await axios.post('/scenario/shift_pressure');
       }
     } catch (err) {
       console.error('Scenario error', err);
@@ -216,16 +221,6 @@ function App() {
               </button>
             ))}
           </nav>
-          
-          <select 
-            value={role} 
-            onChange={(e) => setRole(e.target.value)}
-            className="bg-[#121a2f] border border-white/20 rounded-full px-4 py-2 text-[11px] font-display font-bold tracking-[0.15em] uppercase text-[#4cdcd8] outline-none cursor-pointer hover:bg-white/10 transition-colors shadow-[0_0_15px_rgba(76,220,216,0.2)]"
-          >
-            <option value="Safety Officer">ROLE: Safety Officer</option>
-            <option value="Executive">ROLE: Executive</option>
-            <option value="Field Worker">ROLE: Field Worker</option>
-          </select>
         </div>
 
         {/* Global Error Banner */}
@@ -269,6 +264,13 @@ function App() {
               </Suspense>
             </section>
           )}
+          {activeTab === 'evaluation' && (
+            <section className="w-full h-full relative bg-background overflow-hidden">
+              <Suspense fallback={<PageLoader />}>
+                <EvalPage />
+              </Suspense>
+            </section>
+          )}
         </div>
 
         {activeTab === 'digital-twin' && (
@@ -294,11 +296,13 @@ function App() {
                 <h2 className="font-display text-base font-bold tracking-wider text-on-surface uppercase mb-1">Telemetry Control</h2>
                 <p className="text-on-surface-variant text-xs">Trigger predefined scenarios or manually override individual sensors.</p>
                 
-                <div className="grid grid-cols-2 gap-2 mt-4">
-                  <button onClick={() => triggerScenario('gas_leak')} className="py-2 text-[10px] rounded bg-error/10 border border-error/20 hover:bg-error/30 text-error font-bold transition-all shadow-sm">🚨 Gas Leak</button>
-                  <button onClick={() => triggerScenario('pressure_spike')} className="py-2 text-[10px] rounded bg-warning/10 border border-warning/20 hover:bg-warning/30 text-warning font-bold transition-all shadow-sm">⚠️ Pressure Spike</button>
-                  <button onClick={() => triggerScenario('overheating')} className="py-2 text-[10px] rounded bg-error/10 border border-error/20 hover:bg-error/30 text-error font-bold transition-all shadow-sm">🔥 Overheating</button>
-                  <button onClick={clearAll} className="py-2 text-[10px] rounded bg-white/5 border border-white/10 hover:bg-white/20 text-on-surface font-bold transition-all shadow-sm">✅ Normal Ops</button>
+                <div className="grid grid-cols-2 gap-2 mt-2">
+                  <button onClick={() => triggerScenario('gas_leak')} className="py-2 text-[10px] rounded bg-error/10 border border-error/20 hover:bg-error/30 text-error font-bold transition-all shadow-sm">🚨 H₂S Leak (Zone 2)</button>
+                  <button onClick={() => triggerScenario('pressure_spike')} className="py-2 text-[10px] rounded bg-warning/10 border border-warning/20 hover:bg-warning/30 text-warning font-bold transition-all shadow-sm">⚠️ Pressure Spike (Zone 1 & 2)</button>
+                  <button onClick={() => triggerScenario('overheating')} className="py-2 text-[10px] rounded bg-error/10 border border-error/20 hover:bg-error/30 text-error font-bold transition-all shadow-sm">🔥 Core Overheating (Zone 3)</button>
+                  <button onClick={() => triggerScenario('maintenance_gas')} className="py-2 text-[10px] rounded bg-error/10 border border-error/20 hover:bg-error/30 text-error font-bold transition-all shadow-sm">🔧 Maintenance + Gas</button>
+                  <button onClick={() => triggerScenario('shift_pressure')} className="py-2 text-[10px] rounded bg-warning/10 border border-warning/20 hover:bg-warning/30 text-warning font-bold transition-all shadow-sm">🔄 Shift + Pressure</button>
+                  <button onClick={clearAll} className="py-2 text-[10px] rounded bg-white/5 border border-white/10 hover:bg-white/20 text-on-surface font-bold transition-all shadow-sm">✅ Restore Normal</button>
                 </div>
               </div>
 
@@ -361,7 +365,7 @@ function App() {
                 <span className="text-[10px] font-mono text-white/50 bg-black/30 px-2 py-1 rounded-full border border-white/10">{agentLogs.length} entries</span>
               </div>
 
-              <div className="flex-1 min-h-0 rounded-lg bg-black/30 border border-white/10 p-4 font-mono text-[11px] flex flex-col gap-2 overflow-y-auto shadow-inner text-white/80 leading-relaxed tracking-wide custom-scrollbar backdrop-blur-md">
+              <div className="flex-1 min-h-0 rounded-3xl bg-black/30 border border-white/10 p-4 font-mono text-[11px] flex flex-col gap-2 overflow-y-auto shadow-inner text-white/80 leading-relaxed tracking-wide custom-scrollbar backdrop-blur-md">
                 {agentLogs.length === 0 && (
                   <div className="text-white/30 text-center py-8">Waiting for agent activity…</div>
                 )}
@@ -379,24 +383,6 @@ function App() {
                 </div>
               </div>
 
-              {/* Active Permits Status */}
-              {wsState?.active_permits && (
-                <div className="mt-2 shrink-0">
-                  <h3 className="font-display text-xs font-bold tracking-widest text-white/60 uppercase mb-2">Permit Status</h3>
-                  <div className="flex flex-col gap-1">
-                    {Object.entries(wsState.active_permits).map(([pid, permitInfo]) => (
-                      <div key={pid} className={`flex items-center justify-between px-3 py-1.5 rounded-lg border text-xs font-mono backdrop-blur-sm shadow-sm ${
-                        permitInfo.status === 'ACTIVE' ? 'border-green-500/30 bg-green-500/10 text-green-400' :
-                        permitInfo.status === 'REVOKED' ? 'border-red-500/30 bg-red-500/10 text-red-400' :
-                        'border-yellow-500/30 bg-yellow-500/10 text-yellow-400'
-                      }`}>
-                        <span>{pid}</span>
-                        <span className="font-bold">{permitInfo.status}</span>
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              )}
             </aside>
           </>
         )}

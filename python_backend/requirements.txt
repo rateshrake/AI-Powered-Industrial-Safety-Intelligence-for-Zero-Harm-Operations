@@ -3,3 +3,5 @@ uvicorn
 pydantic
 google-generativeai
 python-dotenv
+httpx
+scikit-learn

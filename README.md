@@ -1,37 +1,82 @@
-# Industrial Sentinel Digital Twin
+# 🏭 Industrial Sentinel Digital Twin
 
-![License](https://img.shields.io/badge/license-MIT-blue.svg)
-![React](https://img.shields.io/badge/React-18-blue)
-![FastAPI](https://img.shields.io/badge/FastAPI-0.103-green)
-![Node.js](https://img.shields.io/badge/Node.js-18+-green)
+![License: MIT](https://img.shields.io/badge/License-MIT-blue.svg)
+![React](https://img.shields.io/badge/React-18-blue?logo=react)
+![FastAPI](https://img.shields.io/badge/FastAPI-0.103-green?logo=fastapi)
+![Node.js](https://img.shields.io/badge/Node.js-18+-green?logo=node.js)
+![Python](https://img.shields.io/badge/Python-3.9+-yellow?logo=python)
+![Three.js](https://img.shields.io/badge/Three.js-3D-black?logo=three.js)
 
-**Industrial Sentinel Digital Twin** is an autonomous, multi-agent AI risk mitigation platform for heavy industry. It moves beyond traditional reactive dashboards by fusing real-time IoT telemetry, computer vision (CCTV), and enterprise ERP data to proactively detect and neutralize compound hazards before they escalate.
+**Industrial Sentinel Digital Twin** is a next-generation, autonomous risk mitigation platform for heavy industry. Moving beyond traditional reactive dashboards, this platform fuses real-time IoT telemetry, computer vision (CCTV) data, and enterprise ERP records to proactively detect and neutralize compound hazards before they escalate into critical incidents.
+
+---
+
+## 🚀 What's New: Latest Updates
+
+In our most recent major update, we have significantly optimized and expanded the platform:
+
+- **🚀 Performance Optimization:** Implemented React lazy loading and Suspense for modules, ensuring a 60-FPS rendering experience for the 3D digital twin without compromising performance.
+- **🧹 Asset Cleanup:** Removed redundant 3D assets to reduce the application footprint and speed up initial load times.
+- **🧠 Advanced Multi-Agent AI Swarm:** Completely overhauled the Python backend. We have introduced a highly modular architecture featuring a swarm of **6 specialized Autonomous AI Agents** (powered by Google Gemini) working in tandem to monitor, predict, and mitigate risks.
+- **🗺️ Enhanced Spatial Awareness:** Updated the 3D coordinate system and simulated CCTV bounding boxes for pin-point accuracy in the `ThreeScene` component.
+
+---
 
 ## 🌟 Key Features
 
-- **Proactive Compound Risk Detection:** Correlates multiple data points (e.g., a minor gas leak + an active hot work permit + an impending shift change) to flag hazards that single-sensor systems miss.
-- **Autonomous Intervention:** The multi-agent AI engine can autonomously revoke permits in the enterprise system and trigger hardware lock-outs instantly when a critical compound threshold is breached.
-- **3D Digital Twin Interface:** Live, 360-degree spatial visualization of the facility using React Three Fiber, providing instant situational awareness.
-- **Role-Based UX:** Tailored interfaces designed to reduce cognitive load. Field workers see actionable alerts, while executives get high-level predictive analytics and ROI metrics.
-- **Automated Regulatory Compliance:** Auto-generates immutable audit trails mapped directly to safety standards (e.g., OISD-105) after an incident is mitigated.
+* **Proactive Compound Risk Detection:** Single-sensor alarms are obsolete. The AI engine correlates multiple disparate data points (e.g., minor gas leak + active hot work permit + imminent shift change) to flag hidden, compound hazards.
+* **Autonomous Intervention:** The multi-agent system can autonomously revoke permits in the enterprise system, trigger hardware lock-outs, and dispatch alerts instantly when safety thresholds are breached.
+* **Immersive 3D Digital Twin:** Experience a live, 360-degree spatial visualization of your facility powered by React Three Fiber.
+* **Role-Based UX:** Tailored interfaces designed to reduce cognitive load:
+  * **Field Workers:** Receive actionable, immediate spatial alerts.
+  * **Safety Officers:** Access deep analytics, active permit monitoring, and CCTV feeds.
+  * **Executives:** View high-level predictive analytics and ROI metrics.
+* **Automated Regulatory Compliance:** Auto-generates immutable audit trails mapped directly to industrial safety standards (e.g., OISD-105).
+
+---
 
 ## 🏗️ Architecture
 
 The application is built on a highly scalable, decoupled architecture to ensure the heavy AI inference engine does not bottleneck the client experience.
 
-1. **Client (React + Vite):** A responsive, 60-FPS dashboard rendering 3D assets and dynamic analytics.
-2. **Simulation Server (Node.js + Express):** Acts as the IoT data gateway, simulating high-frequency sensor telemetry and CCTV data, stored in MongoDB.
-3. **AI Inference Engine (Python + FastAPI):** A stateless backend running a swarm of 6 autonomous AI agents (powered by Google Gemini) that evaluate the telemetry and broadcast state changes via WebSockets.
+```mermaid
+graph TD;
+    Client[Client Dashboard: React + Vite + Three.js] <--> |WebSocket & REST| PythonBackend;
+    PythonBackend[AI Inference Engine: Python + FastAPI] <--> |Polls IoT Data| NodeServer;
+    NodeServer[Simulation Server: Node.js + Express] <--> |Reads/Writes| MongoDB[(MongoDB)];
+    PythonBackend --> |Powered By| Gemini[Google Gemini API];
+```
 
-## 🚀 Getting Started
+### The 6-Agent AI Swarm
+Our Python backend runs an asynchronous swarm of specialized AI agents:
+1. **Compound Risk Agent:** Analyzes crossing telemetry points to identify hidden hazards.
+2. **Permit Intel Agent:** Cross-references active work permits with environmental conditions.
+3. **Emergency Response Agent:** Autonomously triggers evacuations and hardware lockouts during critical failures.
+4. **Incident Pattern Agent:** Analyzes historical data to predict future failure points.
+5. **Compliance Audit Agent:** Ensures real-time adherence to safety protocols and generates audit logs.
+6. **Geospatial Heatmap Agent:** Maps localized risk intensities dynamically onto the 3D model.
+
+---
+
+## 💻 Tech Stack
+
+* **Frontend:** React, Vite, TailwindCSS, React Three Fiber (Three.js)
+* **Simulation Backend:** Node.js, Express, MongoDB (Mongoose)
+* **AI Backend:** Python, FastAPI, Uvicorn, Google Gemini API
+* **Communication:** REST APIs, WebSockets (for 60-FPS real-time telemetry syncing)
+
+---
+
+## 🛠️ Getting Started
 
 ### Prerequisites
-- Node.js (v18+)
-- Python (3.9+)
-- MongoDB (Running locally or via Atlas)
-- Google Gemini API Key
+* Node.js (v18+)
+* Python (3.9+)
+* MongoDB (Running locally or via Atlas)
+* Google Gemini API Key
 
 ### 1. Start the Simulation Server (Node.js)
+The simulation server acts as the IoT data gateway, simulating high-frequency sensor telemetry and CCTV data.
 ```bash
 cd server
 npm install
@@ -58,14 +103,15 @@ npm run dev
 ```
 *(Runs on http://localhost:3000)*
 
+---
+
 ## 💡 Usage Scenarios
 
 Once the application is running, open the dashboard at `http://localhost:3000`. 
-Use the **Telemetry Control** panel on the left to trigger predefined scenarios:
-- **Gas Leak:** Simulates elevated H2S gas in a zone with an active hot work permit, triggering autonomous permit revocation.
-- **Pressure Spike:** Simulates pipeline stress requiring evacuation alerts.
-- **Normal Ops:** Resets all telemetry and permits to a normal state.
+Use the **Telemetry Control** panel on the left to trigger predefined scenarios and watch the AI agents react:
 
-Toggle roles (Executive, Safety Officer, Field Worker) in the top navigation bar to experience the tailored UX.
+* **Gas Leak + Hot Work:** Simulates elevated H₂S gas in a zone with an active hot work permit. Watch the AI autonomously revoke the permit to prevent an explosion.
+* **Pressure Spike:** Simulates pipeline stress requiring instant evacuation alerts and geospatial heatmap updates.
+* **Normal Ops:** Resets all telemetry and permits to a baseline state.
 
 

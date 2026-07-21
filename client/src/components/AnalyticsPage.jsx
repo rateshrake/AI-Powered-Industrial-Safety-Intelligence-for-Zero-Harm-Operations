@@ -19,7 +19,7 @@ const PredictiveKpiCard = memo(function PredictiveKpiCard({ icon, label, value, 
 // ─── Main Analytics Page ──────────────────────────────────────────────────────
 export default function AnalyticsPage() {
   const [forecastTime, setForecastTime] = useState(0); // 0 to 8 hours
-  const [ragQuery, setRagQuery] = useState('');
+  const [ragQuery, setRagQuery] = useState('What are the LOTO requirements before maintenance in Zone 1?');
   const [showToast, setShowToast] = useState(false);
   
   // Handlers
@@ -39,7 +39,7 @@ export default function AnalyticsPage() {
       {/* Header */}
       <div className="flex items-center justify-between">
         <div>
-          <h1 className="font-display text-xl font-bold tracking-wide">Predictive Operations & Business Impact</h1>
+          <h1 className="font-display text-xl font-bold tracking-wide">Illustrative Projected ROI (assumptions in appendix)</h1>
           <p className="text-xs text-on-surface-variant mt-0.5">AI-powered spatial risk analysis and operational forecasting</p>
         </div>
         <div className="flex items-center gap-2 text-xs font-mono text-on-surface-variant/60 border border-white/5 px-3 py-1.5 rounded-lg">

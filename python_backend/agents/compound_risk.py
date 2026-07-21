@@ -7,6 +7,7 @@ before they become critical (e.g., confined space entry during abnormal
 process conditions).
 """
 import json
+import random
 from datetime import datetime, timezone
 import state
 from agents.base_agent import BaseAgent
@@ -17,25 +18,36 @@ class CompoundRiskAgent(BaseAgent):
 
     def build_prompt(self, telemetry, permits, context):
         return f"""You are the Compound Risk Detection Engine for an industrial plant.
-Your job is to correlate MULTIPLE data sources simultaneously and detect dangerous COMBINATIONS that no single sensor would flag alone.
+Your job is to correlate FOUR data sources simultaneously and detect dangerous COMBINATIONS that no single sensor would flag alone.
 
 Data sources:
-1. Real-time sensor telemetry: {json.dumps(telemetry)}
+1. Real-time sensor telemetry (gas, temperature, pressure, flow, vibration): {json.dumps(telemetry)}
 2. Active work permits: {json.dumps(permits)}
 3. Equipment maintenance status: {json.dumps(context['maintenance'])}
 4. Current shift roster: {json.dumps(context['shifts'])}
 
-ANALYSIS RULES:
-- Cross-reference gas readings with active permits in the same zone.
-- Check if overdue maintenance equipment is in a zone with active hot work.
-- Detect confined space entry during abnormal process conditions.
-- Flag shift changeover gaps where handover might miss an emerging hazard.
+CRITICAL SIGNAL FIELDS IN TELEMETRY (per zone):
+- maintenance_status: "normal" | "scheduled_maintenance" | "active_maintenance"
+- shift_changeover: true/false (true = reduced supervision during crew handover)
+
+COMPOUND RISK RULES — flag these combinations:
+- active_maintenance + elevated H2S/gas → CRITICAL (maintenance crews exposed to toxic atmosphere)
+- active_maintenance + elevated temperature → CRITICAL (thermal hazard during equipment work)
+- shift_changeover + ANY hazardous reading → WARNING/CRITICAL (reduced oversight amplifies risk)
+- shift_changeover + active permit + ANY hazardous reading → WARNING (handover may miss permit-related hazards)
+- Gas leak + active hot work permit → CRITICAL (explosion risk)
+- Overdue maintenance equipment + active permit + ANY hazardous reading → WARNING (compound equipment failure risk)
+
+CRITICAL RULE: A compound risk is ONLY true if there is an operational condition (maintenance/shift change/permit) AND a hazardous sensor reading above the threshold. DO NOT alert on operational conditions if all sensors are completely normal/safe.
+
+For each compound risk detected, provide a SHORT natural-language justification explaining WHY the combination is dangerous and what makes it worse than each factor alone.
 
 Return ONLY valid JSON (no markdown fences):
 {{
   "is_risk": true/false,
   "risk_level": "CRITICAL" or "WARNING" or "NORMAL",
   "compound_factors": ["factor1", "factor2"],
+  "justification": "Natural language explanation of why this combination is dangerous",
   "zone_id": "Zone X",
   "action_taken": "Describe the autonomous compound-risk action",
   "permit_updates": {{}},
@@ -56,75 +68,146 @@ Return ONLY valid JSON (no markdown fences):
         is_risk = False
         risk_level = "NORMAL"
         compound_factors = []
+        justification_parts = []
         zone_id = "Unknown"
         action_taken = ""
         permit_updates = {}
         
         active_permits = {k: v for k, v in permits.items() if v.get("status") == "ACTIVE"}
         
+        for z_name, readings in telemetry.items():
+            maint_status = readings.get("maintenance_status", "normal")
+            shift_change = readings.get("shift_changeover", False)
+            h2s = readings.get("h2s_gas", 0.0)
+            temp_max = max(readings.get("core_temp_1", 0), readings.get("core_temp_2", 0), readings.get("core_temp_3", 0))
+            hyd_pres = readings.get("hydraulic_pressure", 0.0)
+            vib = readings.get("vibration_hz", 0.0)
+            flow = readings.get("flow_sensor", 0.0)
+            
+            # Global hazard check to ensure we satisfy the AND condition for this zone
+            is_hazardous = h2s > 10 or hyd_pres > 90 or temp_max > 85 or vib > 22 or flow > 150
+            
+            # ─── Rule 1: active_maintenance + elevated gas ───
+            if maint_status == "active_maintenance" and h2s > 15:
+                is_risk = True
+                risk_level = "CRITICAL"
+                compound_factors.extend([
+                    f"Active maintenance in {z_name}",
+                    f"Elevated H2S gas ({h2s} ppm)"
+                ])
+                justification_parts.append(random.choice([
+                    f"Maintenance crews in {z_name} are exposed to {h2s} ppm H2S during active equipment work. Combined with maintenance activity it creates immediate toxic exposure risk to unprotected workers.",
+                    f"Elevated toxic gas ({h2s} ppm H2S) threatens unprotected workers performing active maintenance in {z_name}.",
+                    f"Toxic exposure risk in {z_name}: Active maintenance intersecting with {h2s} ppm H2S creates a lethal compound hazard."
+                ]))
+                zone_id = z_name
+                action_taken = f"CRITICAL: Halted maintenance operations in {z_name} — toxic gas exposure risk during active equipment work."
+                
+            # ─── Rule 2: active_maintenance + elevated temperature ───
+            if maint_status == "active_maintenance" and temp_max > 80:
+                is_risk = True
+                risk_level = "CRITICAL"
+                compound_factors.extend([
+                    f"Active maintenance in {z_name}",
+                    f"Elevated core temperature ({temp_max}°C)"
+                ])
+                justification_parts.append(random.choice([
+                    f"Thermal hazard during equipment work in {z_name} — maintenance personnel risk severe burns.",
+                    f"Crews in {z_name} face immediate thermal danger with ambient core temps peaking at {temp_max}°C during maintenance.",
+                    f"Maintenance operations in {z_name} compromised by elevated {temp_max}°C temperature."
+                ]))
+                zone_id = z_name
+                action_taken = f"CRITICAL: Thermal hazard during maintenance in {z_name}. Operations halted."
+                
+            # ─── Rule 3: shift_changeover + hazardous reading ───
+            if shift_change and is_hazardous:
+                hazards = []
+                if h2s > 10: hazards.append(f"H2S={h2s}ppm")
+                if hyd_pres > 90: hazards.append(f"Pressure={hyd_pres}PSI")
+                if temp_max > 85: hazards.append(f"Temp={temp_max}°C")
+                if vib > 22: hazards.append(f"Vibration={vib}Hz")
+                
+                is_risk = True
+                if risk_level != "CRITICAL":
+                    risk_level = "WARNING"
+                compound_factors.extend([
+                    f"Shift changeover active in {z_name}",
+                    f"Hazardous readings: {', '.join(hazards)}"
+                ])
+                justification_parts.append(random.choice([
+                    f"Shift handover in {z_name} reduces supervisory oversight while {', '.join(hazards)} are elevated. The incoming shift may lack situational awareness.",
+                    f"Elevated {', '.join(hazards)} occurring during crew changeover in {z_name}, increasing the probability of miscommunication.",
+                    f"Hazardous conditions ({', '.join(hazards)}) masked by shift transition chaos in {z_name}."
+                ]))
+                zone_id = z_name if zone_id == "Unknown" else zone_id
+                action_taken = f"WARNING: Elevated readings during shift changeover in {z_name} — reduced supervision amplifies risk."
+                
+            # ─── Rule 4: shift_changeover + active permit ───
+            zone_permits = [pid for pid, p in active_permits.items() if p.get("zone") == z_name]
+            if shift_change and zone_permits and is_hazardous:
+                is_risk = True
+                if risk_level != "CRITICAL":
+                    risk_level = "WARNING"
+                compound_factors.extend([
+                    f"Shift changeover in {z_name}",
+                    f"Active permits during handover: {', '.join(zone_permits)}"
+                ])
+                justification_parts.append(random.choice([
+                    f"Active work permits ({', '.join(zone_permits)}) in {z_name} during shift changeover combined with hazardous sensor levels.",
+                    f"Permit-related work ({', '.join(zone_permits)}) in {z_name} is proceeding during shift changeover amidst deteriorating conditions.",
+                    f"Crew changeover in {z_name} creates dangerous blind spots for active permits ({', '.join(zone_permits)}) during hazardous sensor spikes."
+                ]))
+                zone_id = z_name if zone_id == "Unknown" else zone_id
+                action_taken = f"WARNING: Active permits in {z_name} during shift changeover — heightened handover risk."
+        
+        # ─── Rule 5: Hot work permit + gas (existing rule, kept) ───
         for pid, pinfo in active_permits.items():
             z = pinfo.get("zone")
             ptype = pinfo.get("type", "")
             readings = telemetry.get(z, {})
             
-            # 1. Confined space + elevated gas or abnormal conditions
-            if ptype == "CONFINED_SPACE":
-                h2s = readings.get("h2s_gas", 0.0)
-                if h2s > 15:
+            h2s = readings.get("h2s_gas", 0.0)
+            temp_max = max(readings.get("core_temp_1", 0), readings.get("core_temp_2", 0), readings.get("core_temp_3", 0))
+            hyd_pres = readings.get("hydraulic_pressure", 0.0)
+            vib = readings.get("vibration_hz", 0.0)
+            flow = readings.get("flow_sensor", 0.0)
+            is_hazardous_z = h2s > 10 or hyd_pres > 90 or temp_max > 85 or vib > 22 or flow > 150
+            
+            if "Hot Work" in ptype or ptype == "HOT_WORK":
+                if h2s > 10:
                     is_risk = True
                     risk_level = "CRITICAL"
-                    compound_factors.extend([f"Active confined space permit {pid}", f"Elevated H2S gas ({h2s} ppm) in {z}"])
+                    compound_factors.extend([f"Active hot work permit {pid}", f"Elevated H2S gas ({h2s} ppm) in {z}"])
+                    justification_parts.append(random.choice([
+                        f"Hot work (welding/cutting) with ignition sources active while H2S at {h2s} ppm creates immediate explosion risk.",
+                        f"Ignition sources from Permit {pid} intersecting with {h2s} ppm H2S gas pocket in {z}.",
+                        f"Lethal combination in {z}: {h2s} ppm flammable gas interacting with active Hot Work permit {pid}."
+                    ]))
                     zone_id = z
-                    action_taken = f"Revoked confined space permit {pid} in {z} due to toxic gas accumulation risk."
+                    action_taken = f"Suspended hot work permit {pid} in {z} due to toxic/flammable gas levels."
                     permit_updates[pid] = "REVOKED"
                     
-            # 2. Hot work + elevated gas
-            if ptype == "HOT_WORK":
-                h2s = readings.get("h2s_gas", 0.0)
-                cat = readings.get("catalytic_sensor", 0.0)
-                if h2s > 10 or cat > 10:
-                    is_risk = True
-                    risk_level = "CRITICAL"
-                    compound_factors.extend([f"Active hot work permit {pid}", f"Elevated flammable/toxic gas in {z}"])
-                    zone_id = z
-                    action_taken = f"Suspended hot work permit {pid} in {z} due to high flammable/toxic gas levels."
-                    permit_updates[pid] = "REVOKED"
-                    
-            # 3. Hot work + overdue maintenance
+            # ─── Rule 6: Permit + overdue maintenance ───
             for maint in context.get("maintenance", []):
-                if maint.get("zone") == z and maint.get("status") == "OVERDUE":
+                if maint.get("zone") == z and maint.get("status") == "OVERDUE" and is_hazardous_z:
                     is_risk = True
-                    risk_level = "WARNING" if risk_level != "CRITICAL" else "CRITICAL"
+                    if risk_level != "CRITICAL":
+                        risk_level = "WARNING"
                     compound_factors.extend([f"Active permit {pid}", f"Overdue maintenance on {maint.get('equipment')}"])
+                    justification_parts.append(random.choice([
+                        f"Operations under permit {pid} near overdue equipment {maint.get('equipment')} in {z} while sensors show hazardous instability.",
+                        f"Dangerous instability near {maint.get('equipment')} in {z} — overdue maintenance coupled with hazardous sensor readings.",
+                        f"Overdue maintenance on {maint.get('equipment')} and hazardous levels in {z} makes permit {pid} operations unsafe."
+                    ]))
                     zone_id = z
-                    action_taken = f"Issued warning for active operations in {z} near overdue maintenance equipment: {maint.get('equipment')}."
-                    
-        # 4. Shift changeover pattern checks
-        current_time = datetime.now(timezone.utc)
-        for shift in context.get("shifts", []):
-            try:
-                end_hour, end_min = map(int, shift.get("end", "00:00").split(":"))
-                now_hour, now_min = current_time.hour, current_time.minute
-                diff = (end_hour * 60 + end_min) - (now_hour * 60 + now_min)
-                
-                # If within 45 minutes before or 15 mins after shift end (handover period)
-                if -15 <= diff <= 45:
-                    z = shift.get("zone")
-                    active_in_zone = [pid for pid, p in active_permits.items() if p.get("zone") == z]
-                    if active_in_zone:
-                        is_risk = True
-                        risk_level = "WARNING" if risk_level != "CRITICAL" else "CRITICAL"
-                        compound_factors.extend([f"Shift handover gap ({shift.get('shift')} shift)", f"Active operations: {', '.join(active_in_zone)}"])
-                        zone_id = z if zone_id == "Unknown" else zone_id
-                        action_taken = f"Issued WARNING: Heightened risk in {z} due to active permits during {shift.get('crew')} shift changeover."
-            except Exception:
-                pass
+                    action_taken = f"Issued warning for active operations in {z} near overdue maintenance equipment."
 
         if is_risk:
             return {
                 "is_risk": True,
                 "risk_level": risk_level,
                 "compound_factors": list(set(compound_factors)),
+                "justification": " | ".join(justification_parts[:3]),  # cap to 3 for readability
                 "zone_id": zone_id,
                 "action_taken": action_taken,
                 "permit_updates": permit_updates,
@@ -138,6 +221,12 @@ Return ONLY valid JSON (no markdown fences):
 
     def handle_result(self, result):
         if not result.get("is_risk"):
+            # Record NO ALERT verdict for Phase 4 metrics
+            state.compound_verdicts.append({
+                "ts": datetime.now(timezone.utc).isoformat(),
+                "alert": False,
+                "risk_level": "NORMAL",
+            })
             return
 
         state.global_status = result.get("risk_level", "CRITICAL")
@@ -161,4 +250,17 @@ Return ONLY valid JSON (no markdown fences):
         if not any(a.get("action_taken") == action["action_taken"] for a in state.agent_actions):
             state.agent_actions.append(action)
             state.add_agent_log("CRITICAL", self.name, action["action_taken"])
+            # Log the justification separately so judges see the reasoning
+            justification = result.get("justification", "")
+            if justification:
+                state.add_agent_log("ANALYSIS", self.name, f"Justification: {justification}")
             print(f"[{self.name}] {action['action_taken']}")
+
+        # Record ALERT verdict for Phase 4 metrics
+        state.compound_verdicts.append({
+            "ts": datetime.now(timezone.utc).isoformat(),
+            "alert": True,
+            "risk_level": result.get("risk_level", "CRITICAL"),
+            "zone_id": result.get("zone_id", "Unknown"),
+            "factors": result.get("compound_factors", []),
+        })

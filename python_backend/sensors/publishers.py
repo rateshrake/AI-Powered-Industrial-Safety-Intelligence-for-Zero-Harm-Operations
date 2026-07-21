@@ -18,7 +18,15 @@ async def simulation_server_poller():
                 # Fetch live simulated sensors from Node server
                 resp = await client.get("http://localhost:5000/api/sensors", timeout=3.0)
                 if resp.status_code == 200:
-                    sensors = resp.json()
+                    payload = resp.json()
+                    
+                    # Handle both old (plain array) and new ({sensors, zone_ops}) formats
+                    if isinstance(payload, list):
+                        sensors = payload
+                        zone_ops = {}
+                    else:
+                        sensors = payload.get("sensors", [])
+                        zone_ops = payload.get("zone_ops", {})
                     
                     # Group by zone
                     zones = {"Zone 1": {}, "Zone 2": {}, "Zone 3": {}}
@@ -29,6 +37,12 @@ async def simulation_server_poller():
                         if z in zones and n is not None:
                             # Apply override if it exists, otherwise use simulated value
                             zones[z][n] = overrides[z].get(n, round(float(v), 1))
+                    
+                    # Inject per-zone operational state (maintenance_status, shift_changeover)
+                    for z_name in zones:
+                        ops = zone_ops.get(z_name, {})
+                        zones[z_name]["maintenance_status"] = ops.get("maintenance_status", "normal")
+                        zones[z_name]["shift_changeover"] = ops.get("shift_changeover", False)
                             
                     # Push each zone to telemetry queue
                     for z_name, data in zones.items():

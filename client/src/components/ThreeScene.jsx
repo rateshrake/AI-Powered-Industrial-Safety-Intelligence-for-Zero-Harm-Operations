@@ -105,7 +105,7 @@ const SceneContents = React.memo(function SceneContents({ status, sensors, heatm
         </group>
       </group>
       <GridFloor modelRef={modelGroupRef} />
-      <HeatmapOverlays zones={heatmapZones} />
+      {/* <HeatmapOverlays zones={heatmapZones} /> */}
     </group>
   );
 });
@@ -148,7 +148,7 @@ function getAlertLevel(sensors) {
       if (s.value > meta.dangerAbove) {
         hasCritical = true;
         break;
-      } else if (s.value > meta.dangerAbove * 0.75) {
+      } else if (s.value > meta.dangerAbove * 0.90) {
         hasWarning = true;
       }
     }

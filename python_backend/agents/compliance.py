@@ -105,6 +105,18 @@ Return ONLY valid JSON:
             log_msg = f"[{dev.get('urgency','?')}] {dev.get('regulation','?')}: {dev.get('deviation','')}"
 
             if not any(log_msg == a.get("action_taken") for a in state.agent_actions):
+                # ─── RAG: Retrieve relevant regulatory clause ───
+                rag_citation = ""
+                try:
+                    from rag.retriever import retrieve
+                    query = f"{dev.get('deviation', '')} {dev.get('regulation', '')} {dev.get('corrective_action', '')}"
+                    docs = retrieve(query, top_k=1)
+                    if docs:
+                        top = docs[0]
+                        rag_citation = f" | Cited per {top['ref']}: \"{top['text'][:200]}...\""
+                except Exception as e:
+                    print(f"[{self.name}] RAG retrieval error: {e}")
+
                 action = {
                     "agent": self.name,
                     "zone_id": "Facility-Wide",
@@ -117,4 +129,7 @@ Return ONLY valid JSON:
                 }
                 state.agent_actions.append(action)
                 state.add_agent_log("AUDIT", self.name, log_msg)
+                # Log the RAG citation as a separate entry so it's visible in the UI feed
+                if rag_citation:
+                    state.add_agent_log("AUDIT", self.name, f"📜 RAG Citation{rag_citation}")
                 print(f"[{self.name}] {log_msg}")

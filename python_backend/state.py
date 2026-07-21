@@ -41,6 +41,10 @@ agent_actions: list = []          # list of action dicts pushed by agents
 agent_logs: list = []             # human-readable log lines for the UI
 heatmap_zones: list = []          # geospatial risk overlay data
 
+# ---------- Verdict tracking (Phase 2/4: compound vs baseline comparison) ----------
+compound_verdicts: list = []      # recorded by CompoundRiskAgent
+baseline_verdicts: list = []      # recorded by single_sensor_baseline
+
 
 def add_agent_log(level: str, source: str, message: str):
     """Append a timestamped log entry visible on the frontend."""
